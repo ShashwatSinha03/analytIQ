@@ -1,0 +1,159 @@
+# AnalytIQ — AI-Powered Data Investigation Platform
+
+AnalytIQ is an AI-powered data investigation platform designed for structured data exploration, hypothesis testing, anomaly detection, and evidence-backed analytical reasoning.
+
+Unlike surface-level conversational bots, AnalytIQ prioritises **analytical correctness and reproducible statistical proof** over conversational fluency.
+
+---
+
+## 1. Technology Stack
+
+- **Frontend**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide Icons.
+- **Backend**: Python 3.12+, FastAPI, Pydantic v2, Pydantic Settings, Uvicorn.
+- **Data & Analytics Foundation**: Pandas, NumPy, DuckDB, SciPy, Scikit-learn.
+- **Deployment Targets**: Frontend on Vercel, Backend on Render.
+
+---
+
+## 2. Project Structure
+
+```
+analytIQ/
+|-- frontend/                 # Next.js 15 App Router Frontend
+|   |-- app/                  # Layout, page, globals.css
+|   |-- components/           # UI components (e.g., SystemStatus)
+|   |-- hooks/                # Custom React hooks (e.g., useHealthCheck)
+|   |-- lib/                  # Centralized API client & utilities
+|   |-- types/                # TypeScript interface contracts
+|   |-- package.json
+|   |-- tsconfig.json
+|   |-- tailwind.config.ts
+|   |-- .env.example
+|
+|-- backend/                  # FastAPI Modular Monolith Backend
+|   |-- app/
+|   |   |-- api/              # API router and versioned endpoints
+|   |   |-- core/             # Configuration, logging, exception handlers
+|   |   |-- schemas/          # Pydantic request/response schemas
+|   |   |-- services/         # Shared business logic (Sprint 1+)
+|   |   |-- ingestion/        # Dataset ingestion & profiling (Sprint 1+)
+|   |   |-- analytics/        # DuckDB & SciPy statistical engine (Sprint 2+)
+|   |   |-- ml/               # Outlier scoring & ML models (Sprint 3+)
+|   |   |-- investigation/    # Hypothesis & evidence engine (Sprint 4+)
+|   |   |-- llm/              # Provider abstraction & Groq client (Sprint 4+)
+|   |   |-- main.py           # Application entry point
+|   |-- tests/                # Automated pytest suite
+|   |-- requirements.txt
+|   |-- .env.example
+|
+|-- docs/
+|   |-- architecture.md       # High-level system architecture
+|   |-- technical-decisions.md# Architecture rationale & trade-offs
+|
+|-- .gitignore
+|-- .env.example
+|-- README.md
+```
+
+---
+
+## 3. Prerequisites
+
+- **Node.js**: v20+ (tested on Node v26.4.0)
+- **Python**: v3.12+ (tested on Python 3.12.16)
+- **npm** or equivalent package manager
+
+---
+
+## 4. Quick Start & Installation
+
+### 4.1 Backend Setup
+
+1. Navigate to the backend directory and activate/create a virtual environment:
+   ```bash
+   cd backend
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   ```
+
+2. Install backend dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Setup environment configuration:
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Start the backend development server:
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+   ```
+   The backend API will be available at `http://localhost:8000`.
+   Interactive OpenAPI documentation is hosted at `http://localhost:8000/api/v1/docs`.
+
+### 4.2 Frontend Setup
+
+1. Open a new terminal and navigate to the frontend directory:
+   ```bash
+   cd frontend
+   npm install
+   ```
+
+2. Setup environment configuration:
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Start the Next.js development server:
+   ```bash
+   npm run dev
+   ```
+   The application workspace will be available at `http://localhost:3000`.
+
+---
+
+## 5. Verification & Testing
+
+### 5.1 Run Backend Tests
+Run the pytest suite to verify application startup, configuration validation, and the health endpoint:
+```bash
+cd backend
+source .venv/bin/activate
+pytest -v tests/
+```
+
+### 5.2 Test Frontend Build
+Verify that the Next.js TypeScript compilation and production build succeed:
+```bash
+cd frontend
+npm run build
+```
+
+### 5.3 Health Endpoint Verification
+Verify backend health directly via curl:
+```bash
+curl -s http://localhost:8000/api/v1/health | jq .
+```
+Expected response:
+```json
+{
+  "status": "healthy",
+  "version": "0.1.0",
+  "environment": "development",
+  "timestamp": "2026-11-23T12:55:00.000000+00:00",
+  "services": {
+    "api": "operational",
+    "analytics_engine": "standby"
+  }
+}
+```
+
+---
+
+## 6. Architecture & Development Guidelines
+
+For detailed design specifications and architectural rationale, refer to:
+- [`docs/architecture.md`](docs/architecture.md)
+- [`docs/technical-decisions.md`](docs/technical-decisions.md)

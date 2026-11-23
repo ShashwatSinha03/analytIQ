@@ -1,0 +1,67 @@
+"""Application configuration management using Pydantic Settings."""
+
+from functools import lru_cache
+from typing import List
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Core application settings with environment variable support."""
+
+    # Application Info
+    APP_NAME: str = "AnalytIQ Backend"
+    APP_VERSION: str = "0.1.0"
+    APP_ENV: str = Field(default="development", description="Environment: development, staging, production")
+    DEBUG: bool = False
+    API_V1_PREFIX: str = "/api/v1"
+
+    # Server Binding
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+
+    # Logging
+    LOG_LEVEL: str = "INFO"
+
+    # CORS Configuration
+    CORS_ORIGINS: List[str] = Field(
+        default=["http://localhost:3000"],
+        description="Allowed origins for Cross-Origin Resource Sharing",
+    )
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def assemble_cors_origins(cls, v: object) -> List[str]:
+        if isinstance(v, str):
+            if v.startswith("[") and v.endswith("]"):
+                import json
+                try:
+                    return json.loads(v)
+                except Exception:
+                    pass
+            return [i.strip() for i in v.split(",") if i.strip()]
+        if isinstance(v, list):
+            return [str(i).strip() for i in v]
+        return ["http://localhost:3000"]
+
+    @field_validator("LOG_LEVEL")
+    @classmethod
+    def validate_log_level(cls, v: str) -> str:
+        valid_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+        upper_v = v.upper()
+        if upper_v not in valid_levels:
+            raise ValueError(f"Invalid LOG_LEVEL '{v}'. Must be one of {valid_levels}")
+        return upper_v
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Retrieve cached application settings instance."""
+    return Settings()

@@ -1,0 +1,1 @@
+"""AnalytIQ backend application package."""
