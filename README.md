@@ -203,6 +203,30 @@ curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
   }' | jq .
 ```
 
+Execute group-wise window ranking (e.g., top 3 product categories by revenue for each month):
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "time_dimension": {
+      "column": "order_date",
+      "interval": "monthly",
+      "alias": "month"
+    },
+    "group_by": ["category"],
+    "aggregations": [
+      {"column": "revenue", "function": "sum", "alias": "total_revenue"}
+    ],
+    "group_ranking": {
+      "partition_by": ["month"],
+      "order_by": "total_revenue",
+      "direction": "desc",
+      "top_n": 3,
+      "ranking_method": "dense_rank"
+    }
+  }' | jq .
+```
+
 Execute bivariate correlation analysis:
 ```bash
 curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \

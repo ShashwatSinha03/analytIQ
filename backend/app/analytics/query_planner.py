@@ -38,9 +38,11 @@ class PlannedQuery:
         time_dimension: Optional[object],
         correlation: Optional[object],
         comparison: Optional[object],
+        group_ranking: Optional[object],
         sort_by: List[object],
         limit: int,
         offset: int,
+        timeout_seconds: Optional[float],
         warnings: List[str],
     ):
         self.operation_type = operation_type
@@ -51,9 +53,11 @@ class PlannedQuery:
         self.time_dimension = time_dimension
         self.correlation = correlation
         self.comparison = comparison
+        self.group_ranking = group_ranking
         self.sort_by = sort_by
         self.limit = limit
         self.offset = offset
+        self.timeout_seconds = timeout_seconds
         self.warnings = warnings
 
 
@@ -219,12 +223,80 @@ class QueryPlanner:
         # 8. Validate Sort By
         sort_clauses = request.sort_by or []
         allowed_sort_targets = valid_col_names.union(alias_names)
+        if request.group_ranking and request.group_ranking.rank_alias:
+            allowed_sort_targets.add(request.group_ranking.rank_alias)
+
         for s in sort_clauses:
             cls._validate_identifier_safety(s.column)
             if s.column not in allowed_sort_targets:
                 raise QueryValidationException(
                     f"Sort column '{s.column}' is not a valid dataset column or aggregation alias."
                 )
+
+        # 8b. Validate Group-Wise Ranking
+        if request.group_ranking:
+            gr = request.group_ranking
+            cls._validate_identifier_safety(gr.order_by)
+            for p_col in gr.partition_by:
+                cls._validate_identifier_safety(p_col)
+            if gr.rank_alias:
+                cls._validate_identifier_safety(gr.rank_alias)
+
+            # Available base columns produced prior to windowing
+            if aggregation_clauses or group_by_cols or request.time_dimension:
+                available_cols = set(group_by_cols)
+                if request.time_dimension:
+                    td_alias = request.time_dimension.alias or f"{request.time_dimension.column}_{request.time_dimension.interval.value}"
+                    available_cols.add(td_alias)
+                    available_cols.add(request.time_dimension.column)
+                for agg in aggregation_clauses:
+                    agg_alias = agg.alias or (
+                        f"{agg.function.value}_{agg.column}"
+                        if agg.column and agg.column != "*"
+                        else f"{agg.function.value}_total"
+                    )
+                    available_cols.add(agg_alias)
+            else:
+                available_cols = set(selected_cols) if selected_cols else set(valid_col_names)
+
+            # Check partition_by columns
+            for p_col in gr.partition_by:
+                if p_col not in available_cols and p_col not in valid_col_names:
+                    raise QueryValidationException(
+                        f"Group ranking partition_by column '{p_col}' does not exist in available query columns."
+                    )
+
+            # Check order_by column existence
+            if gr.order_by not in available_cols and gr.order_by not in valid_col_names and gr.order_by not in alias_names:
+                raise QueryValidationException(
+                    f"Group ranking order_by column '{gr.order_by}' does not exist in available query columns."
+                )
+
+            # Check order_by numeric compatibility
+            is_numeric = False
+            if gr.order_by in col_map and col_map[gr.order_by].inferred_type in NUMERIC_TYPES:
+                is_numeric = True
+            elif aggregation_clauses:
+                for agg in aggregation_clauses:
+                    agg_alias = agg.alias or (
+                        f"{agg.function.value}_{agg.column}"
+                        if agg.column and agg.column != "*"
+                        else f"{agg.function.value}_total"
+                    )
+                    if gr.order_by == agg_alias:
+                        is_numeric = True
+                        break
+
+            if not is_numeric:
+                if gr.order_by in col_map and col_map[gr.order_by].inferred_type not in NUMERIC_TYPES:
+                    raise QueryValidationException(
+                        f"Group ranking order_by column '{gr.order_by}' must be numeric, but has type '{col_map[gr.order_by].inferred_type}'."
+                    )
+
+            if gr.top_n < 1:
+                raise QueryValidationException("Group ranking top_n must be at least 1.")
+            if gr.top_n > 1000:
+                raise QueryValidationException("Group ranking top_n cannot exceed 1000.")
 
         # 9. Validate Limits
         limit = request.limit if request.limit is not None else settings.DEFAULT_ANALYTICS_LIMIT
@@ -239,6 +311,8 @@ class QueryPlanner:
             op_type = "correlation"
         elif request.comparison:
             op_type = "comparison"
+        elif request.group_ranking:
+            op_type = "group_ranking"
         elif request.time_dimension:
             op_type = "time_series"
         elif aggregation_clauses or group_by_cols:
@@ -255,8 +329,10 @@ class QueryPlanner:
             time_dimension=request.time_dimension,
             correlation=request.correlation,
             comparison=request.comparison,
+            group_ranking=request.group_ranking,
             sort_by=sort_clauses,
             limit=limit,
             offset=offset,
+            timeout_seconds=request.timeout_seconds,
             warnings=warnings,
         )

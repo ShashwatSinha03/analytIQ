@@ -47,6 +47,7 @@ def format_analytics_result(
         aggregations=plan.aggregations,
         grouping_dimensions=plan.group_by,
         time_dimension=plan.time_dimension,
+        group_ranking=plan.group_ranking,
         result_columns=result_columns,
         result_rows=formatted_rows,
         total_rows=total_matched_count,

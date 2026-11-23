@@ -1,15 +1,20 @@
 """Main analytics execution engine coordinating planning, DuckDB execution, and statistics."""
 
+from contextlib import contextmanager
+import threading
 import time
 from typing import Optional
+import duckdb
 from app.analytics.dataset_loader import DatasetLoader
 from app.analytics.query_builder import QueryBuilder
 from app.analytics.query_planner import QueryPlanner
 from app.analytics.result_formatter import format_analytics_result
 from app.analytics.statistics import compute_correlation_analysis, compute_group_comparison
+from app.core.config import get_settings
 from app.core.exceptions import (
     DatasetNotFoundException,
     QueryExecutionException,
+    QueryTimeoutException,
     QueryValidationException,
 )
 from app.core.logging import get_logger
@@ -24,6 +29,23 @@ from app.schemas.analytics import (
 )
 
 logger = get_logger(__name__)
+
+
+@contextmanager
+def duckdb_timeout_watchdog(connection: duckdb.DuckDBPyConnection, timeout_seconds: float):
+    """Enforces execution timeout by triggering connection.interrupt() via a watchdog timer."""
+    timer = threading.Timer(timeout_seconds, connection.interrupt)
+    timer.start()
+    try:
+        yield
+    except duckdb.InterruptException:
+        logger.warning("DuckDB query interrupted after exceeding timeout of %.2f seconds", timeout_seconds)
+        raise QueryTimeoutException(
+            message=f"Query execution timed out after {timeout_seconds:.1f} seconds.",
+            timeout_seconds=timeout_seconds,
+        )
+    finally:
+        timer.cancel()
 
 
 class AnalyticsEngine:
@@ -116,81 +138,88 @@ class AnalyticsEngine:
         # 2. Compile and validate query plan
         plan = QueryPlanner.plan(request=request, metadata=metadata, profile=profile)
 
-        # 3. Load in-memory DuckDB session
+        # 3. Determine query timeout
+        settings = get_settings()
+        timeout_sec = plan.timeout_seconds if plan.timeout_seconds is not None else settings.QUERY_TIMEOUT_SECONDS
+
+        # 4. Load in-memory DuckDB session
         with self.loader.load_duckdb_session(dataset_id) as con:
             try:
-                # 4. Handle Correlation Analysis
-                if plan.operation_type == "correlation":
-                    stat_res, result_rows, warnings = compute_correlation_analysis(con, plan)
+                with duckdb_timeout_watchdog(con, timeout_sec):
+                    # 5. Handle Correlation Analysis
+                    if plan.operation_type == "correlation":
+                        stat_res, result_rows, warnings = compute_correlation_analysis(con, plan)
+                        duration_ms = (time.perf_counter() - start_time) * 1000.0
+                        return AnalyticsResponse(
+                            dataset_id=dataset_id,
+                            operation_type=plan.operation_type,
+                            selected_columns=[plan.correlation.x_column, plan.correlation.y_column],
+                            applied_filters=plan.filters,
+                            aggregations=[],
+                            grouping_dimensions=[],
+                            time_dimension=None,
+                            group_ranking=None,
+                            result_columns=["x_column", "y_column", "method", "sample_size", "coefficient", "p_value"],
+                            result_rows=result_rows,
+                            total_rows=len(result_rows),
+                            returned_rows=len(result_rows),
+                            execution_duration_ms=round(duration_ms, 2),
+                            warnings=warnings,
+                            execution_status="success",
+                            statistics=stat_res,
+                        )
+
+                    # 6. Handle Group-Level Statistical Comparison
+                    if plan.operation_type == "comparison":
+                        stat_res, result_rows, warnings = compute_group_comparison(con, plan)
+                        duration_ms = (time.perf_counter() - start_time) * 1000.0
+                        result_cols = (
+                            list(result_rows[0].keys())
+                            if result_rows
+                            else ["group_value", "count", "mean", "median", "std", "variance", "min", "max"]
+                        )
+                        return AnalyticsResponse(
+                            dataset_id=dataset_id,
+                            operation_type=plan.operation_type,
+                            selected_columns=[plan.comparison.metric_column, plan.comparison.group_column],
+                            applied_filters=plan.filters,
+                            aggregations=[],
+                            grouping_dimensions=[plan.comparison.group_column],
+                            time_dimension=None,
+                            group_ranking=None,
+                            result_columns=result_cols,
+                            result_rows=result_rows,
+                            total_rows=len(result_rows),
+                            returned_rows=len(result_rows),
+                            execution_duration_ms=round(duration_ms, 2),
+                            warnings=warnings,
+                            execution_status="success",
+                            statistics=stat_res,
+                        )
+
+                    # 7. Standard SQL / Group-Ranking / Aggregation Analytical Execution
+                    main_sql, count_sql, main_params, count_params = QueryBuilder.build_sql(plan)
+
+                    # Run total count query
+                    total_matched = con.execute(count_sql, count_params).fetchone()[0]
+
+                    # Run main analytical query
+                    cursor = con.execute(main_sql, main_params)
+                    cursor_desc = cursor.description
+                    rows = cursor.fetchall()
+
                     duration_ms = (time.perf_counter() - start_time) * 1000.0
-                    return AnalyticsResponse(
+
+                    return format_analytics_result(
                         dataset_id=dataset_id,
-                        operation_type=plan.operation_type,
-                        selected_columns=[plan.correlation.x_column, plan.correlation.y_column],
-                        applied_filters=plan.filters,
-                        aggregations=[],
-                        grouping_dimensions=[],
-                        time_dimension=None,
-                        result_columns=["x_column", "y_column", "method", "sample_size", "coefficient", "p_value"],
-                        result_rows=result_rows,
-                        total_rows=len(result_rows),
-                        returned_rows=len(result_rows),
-                        execution_duration_ms=round(duration_ms, 2),
-                        warnings=warnings,
-                        execution_status="success",
-                        statistics=stat_res,
+                        plan=plan,
+                        cursor_description=cursor_desc,
+                        raw_rows=rows,
+                        total_matched_count=total_matched,
+                        duration_ms=duration_ms,
                     )
 
-                # 5. Handle Group-Level Statistical Comparison
-                if plan.operation_type == "comparison":
-                    stat_res, result_rows, warnings = compute_group_comparison(con, plan)
-                    duration_ms = (time.perf_counter() - start_time) * 1000.0
-                    result_cols = (
-                        list(result_rows[0].keys())
-                        if result_rows
-                        else ["group_value", "count", "mean", "median", "std", "variance", "min", "max"]
-                    )
-                    return AnalyticsResponse(
-                        dataset_id=dataset_id,
-                        operation_type=plan.operation_type,
-                        selected_columns=[plan.comparison.metric_column, plan.comparison.group_column],
-                        applied_filters=plan.filters,
-                        aggregations=[],
-                        grouping_dimensions=[plan.comparison.group_column],
-                        time_dimension=None,
-                        result_columns=result_cols,
-                        result_rows=result_rows,
-                        total_rows=len(result_rows),
-                        returned_rows=len(result_rows),
-                        execution_duration_ms=round(duration_ms, 2),
-                        warnings=warnings,
-                        execution_status="success",
-                        statistics=stat_res,
-                    )
-
-                # 6. Standard SQL Analytical Execution
-                main_sql, count_sql, main_params, count_params = QueryBuilder.build_sql(plan)
-
-                # Run total count query
-                total_matched = con.execute(count_sql, count_params).fetchone()[0]
-
-                # Run main analytical query
-                cursor = con.execute(main_sql, main_params)
-                cursor_desc = cursor.description
-                rows = cursor.fetchall()
-
-                duration_ms = (time.perf_counter() - start_time) * 1000.0
-
-                return format_analytics_result(
-                    dataset_id=dataset_id,
-                    plan=plan,
-                    cursor_description=cursor_desc,
-                    raw_rows=rows,
-                    total_matched_count=total_matched,
-                    duration_ms=duration_ms,
-                )
-
-            except QueryValidationException:
+            except (QueryValidationException, QueryTimeoutException):
                 raise
             except Exception as err:
                 logger.error("DuckDB execution failure for dataset %s: %s", dataset_id, err)

@@ -73,6 +73,30 @@ class SortDirection(str, Enum):
     DESC = "desc"
 
 
+class RankingMethod(str, Enum):
+    """Ranking function for windowed group-wise ranking."""
+    DENSE_RANK = "dense_rank"
+    ROW_NUMBER = "row_number"
+    RANK = "rank"
+
+
+class GroupRanking(BaseModel):
+    """Specification for group-wise ranking and top-N filtering using window functions."""
+    partition_by: List[str] = Field(..., min_length=1, description="Columns defining the group partitions")
+    order_by: str = Field(..., description="Column or aggregation alias to rank rows by")
+    direction: SortDirection = Field(default=SortDirection.DESC, description="Ranking direction (desc for highest values first)")
+    top_n: int = Field(default=5, ge=1, le=1000, description="Maximum number of top-ranked rows per group partition")
+    ranking_method: RankingMethod = Field(
+        default=RankingMethod.DENSE_RANK,
+        description="Ranking method: dense_rank (ties share rank without gaps), rank (ties share rank with gaps), or row_number (strictly unique)",
+    )
+    include_rank_column: bool = Field(
+        default=True,
+        description="Whether to include the computed rank as a column in the output",
+    )
+    rank_alias: Optional[str] = Field(default="rank", description="Name of the rank column in the result")
+
+
 class FilterClause(BaseModel):
     """Structured filter condition."""
     column: str = Field(..., description="Target dataset column name")
@@ -129,11 +153,21 @@ class AnalyticsRequest(BaseModel):
     group_by: Optional[List[str]] = Field(default=None, description="Grouping column names")
     aggregations: Optional[List[AggregationClause]] = Field(default=None, description="Aggregation expressions")
     time_dimension: Optional[TimeDimension] = Field(default=None, description="Optional time-based aggregation")
+    group_ranking: Optional[GroupRanking] = Field(
+        default=None,
+        description="Group-wise window ranking to select top-N items within each partition",
+    )
     correlation: Optional[CorrelationRequest] = Field(default=None, description="Optional pairwise correlation analysis")
     comparison: Optional[StatisticalComparisonRequest] = Field(default=None, description="Optional group comparison")
     sort_by: Optional[List[SortClause]] = Field(default=None, description="Sort ordering")
     limit: Optional[int] = Field(default=None, ge=1, description="Maximum rows to return")
     offset: Optional[int] = Field(default=0, ge=0, description="Pagination offset")
+    timeout_seconds: Optional[float] = Field(
+        default=None,
+        ge=0.000001,
+        le=300.0,
+        description="Optional query execution timeout override in seconds",
+    )
 
 
 # ==============================================================================
@@ -189,6 +223,7 @@ class AnalyticsResponse(BaseModel):
     aggregations: List[AggregationClause] = Field(default_factory=list, description="Aggregations computed")
     grouping_dimensions: List[str] = Field(default_factory=list, description="Grouping dimensions applied")
     time_dimension: Optional[TimeDimension] = Field(None, description="Time dimension specification if used")
+    group_ranking: Optional[GroupRanking] = Field(None, description="Group ranking specification if applied")
     result_columns: List[str] = Field(default_factory=list, description="Names of all returned result columns")
     result_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Result set data rows")
     total_rows: int = Field(..., description="Total matched/grouped rows before pagination limit")

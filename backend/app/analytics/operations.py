@@ -55,7 +55,7 @@ AGGREGATION_SQL_MAP = {
 # Map time interval to DuckDB date_trunc interval specifier and strftime format
 TIME_INTERVAL_MAP = {
     TimeInterval.DAILY: ("day", "%Y-%m-%d"),
-    TimeInterval.WEEKLY: ("week", "%Y-W%W"),
+    TimeInterval.WEEKLY: ("week", "%G-W%V"),
     TimeInterval.MONTHLY: ("month", "%Y-%m"),
     TimeInterval.QUARTERLY: ("quarter", "%Y-Q"),
     TimeInterval.YEARLY: ("year", "%Y"),

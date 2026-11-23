@@ -52,7 +52,7 @@ class DatasetLoader:
             database=":memory:",
             config={
                 "enable_external_access": False,
-                "threads": 4,
+                "threads": settings.DUCKDB_THREADS,
             },
         )
 

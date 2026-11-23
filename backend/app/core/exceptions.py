@@ -102,6 +102,18 @@ class QueryExecutionException(AnalytIQException):
         )
 
 
+class QueryTimeoutException(AnalytIQException):
+    """Raised when an analytical query execution exceeds the configured duration limit."""
+
+    def __init__(self, message: str, timeout_seconds: float):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_504_GATEWAY_TIMEOUT", 504),
+            code="QUERY_TIMEOUT",
+        )
+        self.timeout_seconds = timeout_seconds
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

@@ -68,6 +68,10 @@ class Settings(BaseSettings):
         default=30.0,
         description="Maximum execution timeout for analytical queries",
     )
+    DUCKDB_THREADS: int = Field(
+        default=4,
+        description="Worker threads per DuckDB in-memory session",
+    )
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

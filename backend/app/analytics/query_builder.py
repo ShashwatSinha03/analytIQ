@@ -3,7 +3,7 @@
 from typing import Any, List, Tuple
 from app.analytics.operations import AGGREGATION_SQL_MAP, TIME_INTERVAL_MAP
 from app.analytics.query_planner import PlannedQuery
-from app.schemas.analytics import FilterClause, FilterOperator
+from app.schemas.analytics import FilterClause, FilterOperator, RankingMethod, TimeInterval
 
 
 def quote_identifier(name: str) -> str:
@@ -70,18 +70,24 @@ class QueryBuilder:
         # 2. Time Dimension
         if plan.time_dimension:
             td = plan.time_dimension
-            interval_spec, strftime_format = TIME_INTERVAL_MAP[td.interval]
             col_q = quote_identifier(td.column)
             alias = td.alias or f"{td.column}_{td.interval.value}"
             alias_q = quote_identifier(alias)
 
-            # strftime(date_trunc('month', try_cast(col AS TIMESTAMP)), '%Y-%m')
-            time_expr = (
-                f"strftime(date_trunc('{interval_spec}', try_cast({col_q} AS TIMESTAMP)), "
-                f"'{strftime_format}') AS {alias_q}"
-            )
+            if td.interval == TimeInterval.QUARTERLY:
+                time_expr = (
+                    f"CASE WHEN try_cast({col_q} AS TIMESTAMP) IS NULL THEN NULL "
+                    f"ELSE strftime(date_trunc('quarter', try_cast({col_q} AS TIMESTAMP)), '%Y') || '-Q' || "
+                    f"quarter(try_cast({col_q} AS TIMESTAMP)) END AS {alias_q}"
+                )
+            else:
+                interval_spec, strftime_format = TIME_INTERVAL_MAP[td.interval]
+                time_expr = (
+                    f"CASE WHEN try_cast({col_q} AS TIMESTAMP) IS NULL THEN NULL "
+                    f"ELSE strftime(date_trunc('{interval_spec}', try_cast({col_q} AS TIMESTAMP)), "
+                    f"'{strftime_format}') END AS {alias_q}"
+                )
             select_exprs.append(time_expr)
-            # Add to group by
             group_exprs.append(alias_q)
 
         # 3. Grouping Columns
@@ -121,20 +127,75 @@ class QueryBuilder:
         # Base query string
         base_query = f"SELECT {', '.join(select_exprs)} FROM dataset_table{where_sql}{group_sql}"
 
-        # Count query for total matched rows
-        count_sql = f"SELECT COUNT(*) FROM ({base_query}) AS count_subquery"
-        count_params = list(params)
-
-        # 6. Sorting
+        # 6. Sorting Expressions
         order_clauses = []
         if plan.sort_by:
             for s in plan.sort_by:
                 s_q = quote_identifier(s.column)
                 dir_str = "ASC" if s.direction.value.lower() == "asc" else "DESC"
                 order_clauses.append(f"{s_q} {dir_str}")
-        order_sql = f" ORDER BY {', '.join(order_clauses)}" if order_clauses else ""
 
-        # 7. Pagination
+        # 7. Check if Group-Wise Window Ranking is Requested
+        if plan.group_ranking:
+            gr = plan.group_ranking
+            partition_by_sql = ", ".join([quote_identifier(c) for c in gr.partition_by])
+            order_by_sql = quote_identifier(gr.order_by)
+            order_dir = "ASC" if gr.direction.value.lower() == "asc" else "DESC"
+
+            if gr.ranking_method == RankingMethod.ROW_NUMBER:
+                rank_func = "ROW_NUMBER"
+            elif gr.ranking_method == RankingMethod.RANK:
+                rank_func = "RANK"
+            else:
+                rank_func = "DENSE_RANK"
+
+            rank_alias = gr.rank_alias or "rank"
+            rank_col_q = quote_identifier(rank_alias)
+
+            ranked_cte = (
+                f"WITH base_query AS (\n"
+                f"    {base_query}\n"
+                f"),\n"
+                f"ranked_query AS (\n"
+                f"    SELECT *,\n"
+                f"           {rank_func}() OVER (\n"
+                f"               PARTITION BY {partition_by_sql}\n"
+                f"               ORDER BY {order_by_sql} {order_dir}\n"
+                f"           ) AS {rank_col_q}\n"
+                f"    FROM base_query\n"
+                f")"
+            )
+
+            select_final = "*" if gr.include_rank_column else f"* EXCLUDE ({rank_col_q})"
+
+            count_sql = (
+                f"{ranked_cte}\n"
+                f"SELECT COUNT(*) FROM ranked_query WHERE {rank_col_q} <= ?"
+            )
+            count_params = list(params) + [gr.top_n]
+
+            if order_clauses:
+                ranking_order_sql = f" ORDER BY {', '.join(order_clauses)}"
+            else:
+                partition_order = ", ".join([f"{quote_identifier(c)} ASC" for c in gr.partition_by])
+                ranking_order_sql = f" ORDER BY {partition_order}, {rank_col_q} ASC"
+
+            main_sql = (
+                f"{ranked_cte}\n"
+                f"SELECT {select_final}\n"
+                f"FROM ranked_query\n"
+                f"WHERE {rank_col_q} <= ?\n"
+                f"{ranking_order_sql}\n"
+                f"LIMIT ? OFFSET ?"
+            )
+            main_params = list(params) + [gr.top_n, plan.limit, plan.offset]
+            return main_sql, count_sql, main_params, count_params
+
+        # Standard non-windowed queries
+        count_sql = f"SELECT COUNT(*) FROM ({base_query}) AS count_subquery"
+        count_params = list(params)
+
+        order_sql = f" ORDER BY {', '.join(order_clauses)}" if order_clauses else ""
         limit_sql = f" LIMIT ? OFFSET ?"
         main_sql = f"{base_query}{order_sql}{limit_sql}"
         main_params = list(params) + [plan.limit, plan.offset]

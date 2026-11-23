@@ -130,4 +130,38 @@
 - **Rationale**:
   - `try_cast` returns `NULL` for unparseable date values instead of halting query execution with an exception.
   - `strftime('%Y-%m', date_trunc('month', ...))` produces standardized ISO-like bucket strings (`YYYY-MM-DD`, `YYYY-MM`, etc.) that are cleanly serializable in JSON responses and directly consumable by frontend charting libraries.
+  - For weekly grouping, uses ISO 8601 week formatting (`%G-W%V`) to correctly assign weeks across year boundaries.
+  - For quarterly grouping, constructs `strftime('%Y') || '-Q' || quarter(...)` because DuckDB strftime lacks a native `%Q` format specifier.
 - **Trade-off**: Completely invalid date values are silently grouped into the `NULL` bucket rather than causing an error, but this is reported to the user through null-value counts and existing profiling warnings.
+
+---
+
+## 12. Query Execution Timeout Strategy & Interruption (Sprint 2 Closure)
+
+- **Decision**: Enforce execution limits via Python `threading.Timer` watchdog invoking DuckDB's native `connection.interrupt()` API.
+- **Context**: DuckDB does not support Postgres-style `SET statement_timeout = ...` configuration in its embedded engine. An unconstrained analytical query (e.g. Cartesian product or massive aggregation) could hang backend worker threads indefinitely.
+- **Rationale**:
+  - `connection.interrupt()` is thread-safe in DuckDB; it interrupts C++ execution threads without crashing the host Python process.
+  - When interrupted, DuckDB halts pipeline processing and raises `duckdb.InterruptException`.
+  - The watchdog timer is started immediately before SQL execution and cancelled in a `finally` block on completion.
+  - The interruption is mapped to `QueryTimeoutException` (HTTP 504 Gateway Timeout), ensuring predictable REST error contracts.
+  - Connection lifecycle is strictly scoped per request (`load_duckdb_session()`); closing the connection on timeout guarantees that unconsumed memory buffers are discarded and subsequent queries cannot be polluted.
+- **Limitation & Guarantee**:
+  - *Guarantee*: Long-running vectorized DuckDB query execution is hard-stopped at the configured duration.
+  - *Limitation*: Heavy initial file decompression (e.g., reading a massive Excel workbook into Pandas before DuckDB registration) occurs before the DuckDB connection is established. Decompression is guarded by Sprint 1 size and zip-bomb limits, not by this query timeout.
+
+---
+
+## 13. Group-Wise Window Ranking Architecture (Sprint 2 Closure)
+
+- **Decision**: Implement group-wise top-N ranking using DuckDB window functions (`ROW_NUMBER()`, `RANK()`, `DENSE_RANK()`) inside a Common Table Expression (CTE).
+- **Context**: Common analytical questions such as "top 5 products by revenue for each month" cannot be solved by global `ORDER BY ... LIMIT N`.
+- **Rationale**:
+  - A CTE computes either base rows or aggregated metrics, and an outer CTE layer evaluates `{rank_func}() OVER (PARTITION BY ... ORDER BY ... DESC)`.
+  - The final query filters `WHERE rank <= top_n`, guaranteeing top-N results within each group partition.
+  - Supports configurable tie-handling strategies:
+    - `dense_rank` (default): Tied values share the same rank without skipping subsequent ranks (1, 1, 2).
+    - `rank`: Tied values share the same rank with gaps following (1, 1, 3).
+    - `row_number`: Strictly unique sequential integer ranking (1, 2, 3), ensuring rigid group row counts.
+  - The rank column can be included in or excluded from the final projection via `* EXCLUDE ("rank")`.
+- **Trade-off**: Slightly more complex SQL generation, but fully contained within the existing `QueryPlanner` and `QueryBuilder` pipeline without requiring post-processing in Python memory.
