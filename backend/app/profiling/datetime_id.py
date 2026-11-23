@@ -64,21 +64,34 @@ def is_candidate_identifier(
     if non_null_count == 0:
         return False
 
-    col_lower = col_name.lower()
+    col_lower = col_name.lower().strip()
     has_id_keyword = any(
-        col_lower == kw or col_lower.endswith(f"_{kw}") or col_lower.endswith(kw)
+        col_lower == kw
+        or col_lower.endswith(f"_{kw}")
+        or col_lower.endswith(kw)
+        or col_lower.startswith(f"{kw}_")
         for kw in ID_KEYWORDS
     )
 
     uniqueness_ratio = unique_count / non_null_count
 
-    # 100% uniqueness in integer or string columns
-    if uniqueness_ratio == 1.0 and non_null_count >= 1:
+    # High uniqueness combined with an ID-suggesting column name
+    if has_id_keyword and uniqueness_ratio >= 0.8:
         return True
 
-    # High uniqueness combined with an ID-suggesting column name
-    if has_id_keyword and uniqueness_ratio >= 0.9:
-        return True
+    # 100% uniqueness without ID keyword: check for sequential keys or UUID/hash-like strings
+    if uniqueness_ratio == 1.0 and non_null_count >= 3:
+        if pd.api.types.is_integer_dtype(series):
+            # Sequential integers like 1, 2, 3...
+            sorted_vals = series.dropna().sort_values()
+            diffs = sorted_vals.diff().dropna()
+            if len(diffs) > 0 and (diffs == 1).all():
+                return True
+        elif series.dtype == "object":
+            sample = series.dropna().head(20).astype(str)
+            avg_len = sample.str.len().mean()
+            if avg_len >= 8:
+                return True
 
     return False
 
@@ -87,6 +100,9 @@ def infer_column_type(
     series: pd.Series, col_name: str, unique_count: int, non_null_count: int
 ) -> str:
     """Determine best-fit analytical data type."""
+    if non_null_count == 0:
+        return "text"
+
     if pd.api.types.is_bool_dtype(series):
         return "boolean"
 
@@ -97,9 +113,8 @@ def infer_column_type(
         return "datetime"
 
     # High cardinality text vs categorical
-    if non_null_count > 0:
-        unique_ratio = unique_count / non_null_count
-        if unique_count > 100 and unique_ratio > 0.5:
-            return "text"
+    unique_ratio = unique_count / non_null_count
+    if unique_count > 100 and unique_ratio > 0.5:
+        return "text"
 
     return "categorical"

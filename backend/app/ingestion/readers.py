@@ -16,33 +16,52 @@ logger = get_logger(__name__)
 
 
 def read_csv_dataset(file_path: Path) -> pd.DataFrame:
-    """Safely parse a CSV file into a pandas DataFrame without mutating the source."""
+    """Safely parse a CSV file into a pandas DataFrame without mutating the source.
+
+    Streams and enforces row count limits during chunk reading to avoid
+    loading excessively large files into memory.
+    """
     encoding = detect_csv_encoding(file_path)
+    settings = get_settings()
 
     try:
-        # Read with on_bad_lines='error' to catch malformed lines
-        df = pd.read_csv(
+        # Determine chunk size safely bounded by configured maximum
+        chunk_size = min(10000, settings.MAX_DATASET_ROWS + 1)
+        chunks = []
+        total_rows = 0
+
+        # Read in chunks to enforce row limit before exhausting server memory
+        reader = pd.read_csv(
             file_path,
             encoding=encoding,
             on_bad_lines="error",
+            chunksize=chunk_size,
             low_memory=False,
         )
+
+        for chunk in reader:
+            total_rows += len(chunk)
+            if total_rows > settings.MAX_DATASET_ROWS:
+                raise RowLimitExceededException(
+                    f"Dataset row count exceeds maximum limit of {settings.MAX_DATASET_ROWS:,} rows."
+                )
+            chunks.append(chunk)
+
+        if not chunks or total_rows == 0:
+            raise FileValidationException("Dataset contains no data rows (empty dataset).")
+
+        df = pd.concat(chunks, ignore_index=True)
     except pd.errors.EmptyDataError:
         raise FileValidationException("CSV file contains no data or is empty.")
     except pd.errors.ParserError as err:
         raise FileValidationException(f"Malformed CSV content: {str(err)}")
+    except (FileValidationException, RowLimitExceededException):
+        raise
     except Exception as err:
         raise DatasetProcessingException(f"Failed to read CSV file: {str(err)}")
 
-    if df.empty and len(df.columns) == 0:
-        raise FileValidationException("CSV file has no columns or data.")
-
-    # Check row count limit
-    settings = get_settings()
-    if len(df) > settings.MAX_DATASET_ROWS:
-        raise RowLimitExceededException(
-            f"Dataset row count ({len(df):,}) exceeds maximum limit of {settings.MAX_DATASET_ROWS:,} rows."
-        )
+    if len(df) == 0:
+        raise FileValidationException("Dataset contains no data rows (empty dataset).")
 
     return df
 
@@ -53,6 +72,7 @@ def read_excel_dataset(
     """Safely parse an Excel (.xlsx) file into a pandas DataFrame.
 
     If sheet_name is not provided, defaults to the first available worksheet.
+    Enforces row count limits before parsing the entire sheet.
     Returns (df, selected_sheet_name).
     """
     try:
@@ -74,18 +94,19 @@ def read_excel_dataset(
     else:
         target_sheet = available_sheets[0]
 
+    settings = get_settings()
     try:
-        df = excel_file.parse(sheet_name=target_sheet)
+        # Enforce row limit by parsing at most MAX_DATASET_ROWS + 1 rows
+        df = excel_file.parse(sheet_name=target_sheet, nrows=settings.MAX_DATASET_ROWS + 1)
     except Exception as err:
         raise DatasetProcessingException(f"Failed to parse sheet '{target_sheet}': {str(err)}")
 
-    if df.empty and len(df.columns) == 0:
+    if len(df) == 0 or (df.empty and len(df.columns) == 0):
         raise FileValidationException(f"Excel sheet '{target_sheet}' is empty.")
 
-    settings = get_settings()
     if len(df) > settings.MAX_DATASET_ROWS:
         raise RowLimitExceededException(
-            f"Dataset row count ({len(df):,}) exceeds maximum limit of {settings.MAX_DATASET_ROWS:,} rows."
+            f"Dataset row count exceeds maximum limit of {settings.MAX_DATASET_ROWS:,} rows."
         )
 
     return df, target_sheet

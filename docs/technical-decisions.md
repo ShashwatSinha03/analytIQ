@@ -75,3 +75,22 @@
   - Automatically converting columns (e.g. casting strings to dates or integers) can cause subtle data corruption, loss of timezone details, or silent conversion of edge cases.
   - AnalytIQ's guiding principle is "analytical correctness over conversational fluency." Preserving the raw source data intact ensures full reproducibility and auditability.
 - **Trade-off**: Requires analytical queries in subsequent sprints to handle type casting explicitly based on candidate annotations.
+
+---
+
+## 8. Statistical Conventions & Safety Auditing (Sprint 1 Audit)
+
+- **Standard Deviation (`std`)**:
+  - Employs sample standard deviation with Bessel's correction (`ddof=1`, denominator $N - 1$).
+  - For $N = 1$, sample variance is mathematically undefined ($1 - 1 = 0$ in denominator), represented as `None` (not `0.0`).
+  - For $N > 1$ with identical constant values, `std = 0.0`.
+- **Quantiles (`q25`, `q75`, `median`)**:
+  - Computed using standard linear interpolation (`method="linear"` in Pandas/NumPy).
+- **Percentages**:
+  - `null_percentage`: Computed as $\frac{\text{null\_count}}{\text{total\_rows}} \times 100$.
+  - Categorical value frequency `percentage`: Computed relative to total valid non-null entries as $\frac{\text{count}}{\text{total\_valid}} \times 100$.
+  - `duplicate_rows_percentage`: Computed as $\frac{\text{duplicate\_rows\_count}}{\text{total\_rows}} \times 100$.
+- **Early Memory & Zip Bomb Defense**:
+  - CSV parsing consumes chunks of 10,000 rows, aborting with `RowLimitExceededException` as soon as accumulated rows exceed `MAX_DATASET_ROWS`, preventing full-file memory allocation on oversized datasets.
+  - Excel `.xlsx` archives are verified for archive entry counts ($\le 1000$), total uncompressed content ($\le 5 \times \text{MAX\_UPLOAD\_SIZE\_BYTES}$), and maximum compression ratio ($\le 100:1$) prior to decompression.
+  - Transactional rollback guarantees that failed metadata writes immediately purge any files written to storage during ingestion.

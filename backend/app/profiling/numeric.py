@@ -34,7 +34,8 @@ def calculate_numeric_summary(series: pd.Series) -> Optional[NumericSummary]:
     try:
         mean_val = _clean_float(valid_nums.mean())
         median_val = _clean_float(valid_nums.median())
-        std_val = _clean_float(valid_nums.std(ddof=1)) if len(valid_nums) > 1 else 0.0
+        # Sample standard deviation with Bessel's correction (ddof=1) requires N >= 2
+        std_val = _clean_float(valid_nums.std(ddof=1)) if len(valid_nums) > 1 else None
         min_val = _clean_float(valid_nums.min())
         max_val = _clean_float(valid_nums.max())
         q25_val = _clean_float(valid_nums.quantile(0.25))

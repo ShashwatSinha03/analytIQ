@@ -86,11 +86,19 @@ class IngestionService:
             # 5. Run statistical profiling
             profile = profile_dataset(dataset_id=dataset_id, df=df)
 
-            # 6. Persist original file in controlled storage
-            self.storage.save_file(dataset_id=dataset_id, source=temp_path, extension=file_ext)
+            # 6. Persist original file in controlled storage with transactional rollback
+            stored_in_storage = False
+            try:
+                self.storage.save_file(dataset_id=dataset_id, source=temp_path, extension=file_ext)
+                stored_in_storage = True
 
-            # 7. Persist metadata and profile
-            self.metadata_store.save(metadata=metadata, profile=profile)
+                # 7. Persist metadata and profile
+                self.metadata_store.save(metadata=metadata, profile=profile)
+            except Exception:
+                # Rollback stored physical file if metadata persistence fails
+                if stored_in_storage:
+                    self.storage.delete_file(dataset_id=dataset_id, extension=file_ext)
+                raise
 
             logger.info("Successfully ingested dataset_id %s (%s)", dataset_id, raw_filename)
             return DatasetDetailResponse(metadata=metadata, profile=profile)

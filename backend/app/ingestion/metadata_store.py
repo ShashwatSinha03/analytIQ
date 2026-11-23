@@ -83,7 +83,10 @@ class LocalMetadataStore(MetadataStore):
         logger.info("Persisted metadata and profile for dataset_id: %s", metadata.dataset_id)
 
     def get_metadata(self, dataset_id: str) -> Optional[DatasetMetadata]:
-        meta_file = self._meta_path(dataset_id)
+        try:
+            meta_file = self._meta_path(dataset_id)
+        except ValueError:
+            return None
         if not meta_file.exists():
             return None
         try:
@@ -94,7 +97,10 @@ class LocalMetadataStore(MetadataStore):
             return None
 
     def get_profile(self, dataset_id: str) -> Optional[DatasetProfile]:
-        profile_file = self._profile_path(dataset_id)
+        try:
+            profile_file = self._profile_path(dataset_id)
+        except ValueError:
+            return None
         if not profile_file.exists():
             return None
         try:
@@ -118,8 +124,11 @@ class LocalMetadataStore(MetadataStore):
         return results
 
     def delete(self, dataset_id: str) -> bool:
-        meta_file = self._meta_path(dataset_id)
-        profile_file = self._profile_path(dataset_id)
+        try:
+            meta_file = self._meta_path(dataset_id)
+            profile_file = self._profile_path(dataset_id)
+        except ValueError:
+            return False
         deleted = False
 
         if meta_file.exists():
@@ -134,4 +143,7 @@ class LocalMetadataStore(MetadataStore):
         return deleted
 
     def exists(self, dataset_id: str) -> bool:
-        return self._meta_path(dataset_id).exists()
+        try:
+            return self._meta_path(dataset_id).exists()
+        except ValueError:
+            return False

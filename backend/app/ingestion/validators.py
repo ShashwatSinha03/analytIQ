@@ -44,6 +44,27 @@ def validate_xlsx_content(file_path: Path) -> None:
             )
 
         with zipfile.ZipFile(file_path, "r") as zf:
+            infolist = zf.infolist()
+
+            # Guard against archive entry flooding
+            if len(infolist) > 1000:
+                raise FileValidationException("Excel file contains too many archive entries (suspicious archive).")
+
+            # Guard against zip bomb / excessive uncompressed size
+            settings = get_settings()
+            max_uncompressed_bytes = settings.MAX_UPLOAD_SIZE_BYTES * 5
+            total_uncompressed = sum(info.file_size for info in infolist)
+            if total_uncompressed > max_uncompressed_bytes:
+                raise FileValidationException(
+                    f"Excel file uncompressed size ({total_uncompressed // (1024 * 1024)} MB) "
+                    f"exceeds safety threshold ({max_uncompressed_bytes // (1024 * 1024)} MB)."
+                )
+
+            # Guard against pathological compression ratios
+            total_compressed = sum(info.compress_size for info in infolist)
+            if total_compressed > 0 and (total_uncompressed / total_compressed) > 100.0:
+                raise FileValidationException("Excel file exhibits suspicious compression ratio (potential zip bomb).")
+
             namelist = zf.namelist()
             # Valid xlsx files must contain workbook or content types XML
             if not any("workbook.xml" in name or "[Content_Types].xml" in name for name in namelist):

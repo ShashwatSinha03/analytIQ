@@ -2,6 +2,7 @@
 
 from typing import List, Tuple
 import pandas as pd
+from app.profiling.datetime_id import is_candidate_datetime
 from app.schemas.profiling import QualityWarning
 
 
@@ -35,7 +36,7 @@ def evaluate_dataset_quality(
         unique_count = int(series.nunique(dropna=True))
 
         # Empty column
-        if null_count == total_rows:
+        if null_count == total_rows or non_null_count == 0:
             warnings.append(
                 QualityWarning(
                     code="EMPTY_COLUMN",
@@ -76,22 +77,46 @@ def evaluate_dataset_quality(
             )
 
         # Inconsistent mixed types (e.g. object column containing numeric strings mixed with text)
-        if series.dtype == "object" and non_null_count > 10:
+        if series.dtype == "object" and non_null_count >= 2:
             sample = series.dropna().head(100)
             numeric_parsed = pd.to_numeric(sample, errors="coerce")
             num_numeric = int(numeric_parsed.notna().sum())
-            if 0.1 <= (num_numeric / len(sample)) <= 0.9:
-                warnings.append(
-                    QualityWarning(
-                        code="INCONSISTENT_TYPES",
-                        severity="warning",
-                        column=str(col),
-                        message=(
-                            f"Column '{col}' contains inconsistent mixed types "
-                            f"({num_numeric}% numeric-like values mixed with non-numeric text)."
-                        ),
+            if 0 < num_numeric < len(sample):
+                pct_numeric = round((num_numeric / len(sample)) * 100, 1)
+                if 10.0 <= pct_numeric <= 90.0:
+                    warnings.append(
+                        QualityWarning(
+                            code="INCONSISTENT_TYPES",
+                            severity="warning",
+                            column=str(col),
+                            message=(
+                                f"Column '{col}' contains inconsistent mixed types "
+                                f"({pct_numeric}% numeric-like values mixed with non-numeric text)."
+                            ),
+                        )
                     )
-                )
+
+        # Suspicious or ambiguous date values
+        if is_candidate_datetime(series, str(col)) and non_null_count > 0:
+            try:
+                parsed_sample = pd.to_datetime(series.dropna().head(50), errors="coerce")
+                valid_sample = parsed_sample.dropna()
+                if len(valid_sample) > 0:
+                    out_of_range = valid_sample[(valid_sample.dt.year < 1900) | (valid_sample.dt.year > 2100)]
+                    if len(out_of_range) > 0:
+                        warnings.append(
+                            QualityWarning(
+                                code="SUSPICIOUS_DATES",
+                                severity="warning",
+                                column=str(col),
+                                message=(
+                                    f"Column '{col}' contains suspicious dates outside typical 1900-2100 range "
+                                    f"(e.g. year {out_of_range.iloc[0].year})."
+                                ),
+                            )
+                        )
+            except Exception:
+                pass
 
         # High cardinality in categorical column
         if series.dtype == "object" and non_null_count > 50:
