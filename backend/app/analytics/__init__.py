@@ -1,5 +1,5 @@
-"""Analytics module placeholder for Sprint 2+.
+"""Analytics module containing the deterministic analytical execution engine."""
 
-Will encapsulate DuckDB queries, descriptive statistical summaries,
-correlation analysis, and hypothesis testing pipelines.
-"""
+from app.analytics.engine import AnalyticsEngine
+
+__all__ = ["AnalyticsEngine"]

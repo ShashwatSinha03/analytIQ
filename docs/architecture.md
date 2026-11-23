@@ -81,17 +81,25 @@ graph TD
   - Frequency distributions: top-K categories with occurrence counts and percentages.
   - Data-quality warnings: duplicate rows, completely empty columns, high missingness (>20%), constant columns, inconsistent mixed types, and high cardinality.
 
-### 4.2 Future Analytical Pipeline (Sprints 2–5)
-1. **Analytical Engine & Hypothesis Testing (Sprint 2)**
-   - Ingest cataloged datasets into DuckDB virtual tables.
-   - Vectorized aggregations and parametric/non-parametric tests (t-test, Mann-Whitney U, ANOVA, Chi-Square).
-2. **Machine Learning & Anomaly Detection (Sprint 3)**
+### 4.2 Analytical Execution Engine (Implemented in Sprint 2)
+- **Engine Architecture**: Deterministic, non-LLM computation pipeline combining DuckDB (vectorized query execution), Pandas/NumPy (data ingestion & manipulation), and SciPy (bivariate correlation & rank analysis).
+- **Execution Pipeline**:
+  1. **Schema & Preview Retrieval**: Immediate introspection of column data types, nullability, and top-N data row previews (`/schema` and `/preview` endpoints).
+  2. **Query Planning & Validation (`QueryPlanner`)**: Validates requested columns against the stored dataset profile, validates operator type compatibility (e.g., arithmetic aggregations only on numeric columns; date truncation only on datetime or parseable date columns), and enforces pagination limits (`DEFAULT_ANALYTICS_LIMIT=100`, `MAX_ANALYTICS_LIMIT=10000`).
+  3. **SQL Compilation & Parameterization (`QueryBuilder`)**: Compiles validated query plans into deterministic DuckDB SQL. Column and table names are enclosed in double quotes using `quote_identifier()` to prevent injection; filter literals are bound via positional parameter placeholders (`?`). Arbitrary client SQL is strictly rejected.
+  4. **Dataset Loading & Sandboxing (`DatasetLoader`)**: Spawns isolated in-process DuckDB instances (`:memory:`) with `enable_external_access=False` and worker thread caps. Registered virtual tables are populated directly from the local file storage via Pandas DataFrames for CSV and XLSX files.
+  5. **Bivariate Statistics & Correlation Engine (`statistics.py`)**: Computes sample covariance, Pearson correlation coefficient ($r$), and Spearman rank correlation ($\rho$) with $p$-values. Strictly enforces zero-variance and $N < 2$ edge case guards, and attaches explicit non-causal warnings.
+  6. **Group Comparisons**: Performs comparative descriptive analytics (mean, median, standard deviation, count, min, max) across distinct categorical cohorts.
+  7. **Result Formatting (`result_formatter.py`)**: Sanitizes infinities/NaNs, standardizes ISO 8601 timestamps, records execution duration, and constructs typed `AnalyticsResponse` payloads.
+
+### 4.3 Future Analytical Pipeline (Sprints 3–5)
+1. **Machine Learning & Anomaly Detection (Sprint 3)**
    - Unsupervised outlier scoring (Isolation Forests, Local Outlier Factor).
    - Dimensionality reduction and clustering (PCA, UMAP, DBSCAN).
-3. **AI Reasoning Boundary (Sprint 4)**
+2. **AI Reasoning Boundary (Sprint 4)**
    - Natural language query -> validated analytical execution plan.
    - Groq API integration via provider abstraction.
-4. **Investigation & Evidence Synthesis (Sprint 5)**
+3. **Investigation & Evidence Synthesis (Sprint 5)**
    - Evidence verification, automated hypothesis synthesis, and reproducible reports.
 
 ---

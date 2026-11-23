@@ -172,6 +172,59 @@ Delete a dataset:
 curl -X DELETE http://localhost:8000/api/v1/datasets/<DATASET_ID> | jq .
 ```
 
+### 5.5 Deterministic Analytical Operations (Sprint 2)
+Inspect dataset column schema and types:
+```bash
+curl -s http://localhost:8000/api/v1/datasets/<DATASET_ID>/schema | jq .
+```
+
+Preview raw dataset rows:
+```bash
+curl -s "http://localhost:8000/api/v1/datasets/<DATASET_ID>/preview?limit=10" | jq .
+```
+
+Execute a structured analytical aggregation and filter query:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "group_by": ["department"],
+    "aggregations": [
+      {"column": "salary", "function": "average", "alias": "avg_salary"},
+      {"column": "salary", "function": "count", "alias": "headcount"}
+    ],
+    "filters": [
+      {"column": "salary", "operator": "greater_than", "value": 50000}
+    ],
+    "sort_by": [
+      {"column": "avg_salary", "direction": "desc"}
+    ],
+    "limit": 10
+  }' | jq .
+```
+
+Execute bivariate correlation analysis:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "correlations": [
+      {"column_x": "years_experience", "column_y": "salary", "method": "pearson"}
+    ]
+  }' | jq .
+```
+
+Execute group-level statistical comparisons:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "statistical_comparisons": [
+      {"group_column": "department", "value_column": "salary"}
+    ]
+  }' | jq .
+```
+
 ---
 
 ## 6. Architecture & Development Guidelines

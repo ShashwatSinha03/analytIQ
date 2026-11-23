@@ -80,6 +80,28 @@ class DatasetProcessingException(AnalytIQException):
         )
 
 
+class QueryValidationException(AnalytIQException):
+    """Raised when an analytical query fails structural, column, or type compatibility validation."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="QUERY_VALIDATION_ERROR",
+        )
+
+
+class QueryExecutionException(AnalytIQException):
+    """Raised when a validated analytical query encounters a runtime database execution error."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            code="QUERY_EXECUTION_ERROR",
+        )
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

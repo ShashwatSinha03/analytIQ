@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Generator
 import pytest
 from fastapi.testclient import TestClient
+from app.analytics.engine import AnalyticsEngine
+from app.api.v1.endpoints.analytics import get_analytics_engine
 from app.api.v1.endpoints.datasets import get_ingestion_service
 from app.ingestion.metadata_store import LocalMetadataStore
 from app.ingestion.service import IngestionService
@@ -16,7 +18,7 @@ from app.main import app
 
 @pytest.fixture
 def isolated_service(tmp_path: Path) -> Generator[IngestionService, None, None]:
-    """Provide an IngestionService instance using isolated temporary directories."""
+    """Provide IngestionService and AnalyticsEngine instances using isolated temporary directories."""
     storage_dir = tmp_path / "storage"
     metadata_dir = tmp_path / "metadata"
     storage_dir.mkdir(parents=True, exist_ok=True)
@@ -25,9 +27,11 @@ def isolated_service(tmp_path: Path) -> Generator[IngestionService, None, None]:
     storage = LocalFileStorage(base_dir=storage_dir)
     metadata_store = LocalMetadataStore(base_dir=metadata_dir)
     service = IngestionService(storage=storage, metadata_store=metadata_store)
+    analytics_engine = AnalyticsEngine(storage=storage, metadata_store=metadata_store)
 
-    # Override dependency for FastAPI app
+    # Override dependencies for FastAPI app
     app.dependency_overrides[get_ingestion_service] = lambda: service
+    app.dependency_overrides[get_analytics_engine] = lambda: analytics_engine
     yield service
     app.dependency_overrides.clear()
 

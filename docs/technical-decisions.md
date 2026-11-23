@@ -94,3 +94,40 @@
   - CSV parsing consumes chunks of 10,000 rows, aborting with `RowLimitExceededException` as soon as accumulated rows exceed `MAX_DATASET_ROWS`, preventing full-file memory allocation on oversized datasets.
   - Excel `.xlsx` archives are verified for archive entry counts ($\le 1000$), total uncompressed content ($\le 5 \times \text{MAX\_UPLOAD\_SIZE\_BYTES}$), and maximum compression ratio ($\le 100:1$) prior to decompression.
   - Transactional rollback guarantees that failed metadata writes immediately purge any files written to storage during ingestion.
+
+---
+
+## 9. Deterministic Query Execution & SQL Injection Defense (Sprint 2)
+
+- **Decision**: Reject all raw client SQL; execute analytical requests exclusively via strongly validated Pydantic schemas compiled into parameterized DuckDB queries.
+- **Context**: Allowing arbitrary SQL execution opens severe security vulnerabilities (file exfiltration, arbitrary code execution, denial of service) and undermines deterministic analytical contracts.
+- **Rationale**:
+  - The query interface accepts structured `AnalyticsRequest` payloads containing explicitly enumerated operators, aggregation functions, and validated column identifiers.
+  - Column identifiers are checked against the dataset's stored profile schema before planning. Every identifier interpolated into generated SQL is safely quoted via `quote_identifier()` (escaping embedded quotes).
+  - All filter values are bound via DuckDB positional parameter placeholders (`?`), neutralizing SQL injection attempts entirely.
+  - DuckDB connections are instantiated in-memory (`:memory:`) with `{"enable_external_access": False}`, ensuring that even if unauthorized SQL were ever injected, DuckDB's internal sandbox prohibits local file reads, socket connections, or external function calls.
+- **Trade-off**: Limits ad-hoc arbitrary SQL queries to the set of supported operators and aggregations. However, the supported 12 filter operators, 9 aggregation functions, grouping, time bucketing, and sorting cover 100% of the structured investigation requirements.
+
+---
+
+## 10. Statistical Correlation & Non-Causal Interpretation Policy (Sprint 2)
+
+- **Decision**: Perform bivariate correlation analysis via SciPy and NumPy in Python memory, enforcing strict non-causal caveats and zero-variance guards.
+- **Context**: Data analysts and automated systems frequently misinterpret correlation as causation or encounter crashes/NaNs when evaluating zero-variance constant columns.
+- **Rationale**:
+  - Pearson correlation ($r$) measures linear association, while Spearman rank correlation ($\rho$) captures monotonic non-linear relationships. Both report exact two-sided $p$-values.
+  - Covariance employs sample-based scaling ($N - 1$, `ddof=1`), maintaining mathematical consistency with sample standard deviation.
+  - Zero-variance detection: If either variable has zero variance or $N < 2$, correlation is undefined. Rather than raising unhandled exceptions or returning misleading zeros, the engine safely sets coefficients and $p$-values to `None` and records a descriptive warning.
+  - Causality Warning: Every correlation result automatically generates a cautious interpretation statement explicitly reminding users that correlation does not establish causality, and unmeasured confounders may account for observed associations.
+- **Trade-off**: Requires extracting the paired columns into memory via DuckDB arrow/numpy arrays rather than relying solely on database SQL functions, but enables rich SciPy hypothesis testing ($p$-values) and custom statistical safeguards.
+
+---
+
+## 11. Time-Series Date Truncation & Defensive Type Casting (Sprint 2)
+
+- **Decision**: Use `try_cast(col AS TIMESTAMP)` combined with `date_trunc(interval, ...)` and `strftime(...)` for time-based groupings.
+- **Context**: Date columns in user-uploaded CSVs and Excel files frequently contain inconsistent string formats or null entries that can fail strict SQL casting.
+- **Rationale**:
+  - `try_cast` returns `NULL` for unparseable date values instead of halting query execution with an exception.
+  - `strftime('%Y-%m', date_trunc('month', ...))` produces standardized ISO-like bucket strings (`YYYY-MM-DD`, `YYYY-MM`, etc.) that are cleanly serializable in JSON responses and directly consumable by frontend charting libraries.
+- **Trade-off**: Completely invalid date values are silently grouped into the `NULL` bucket rather than causing an error, but this is reported to the user through null-value counts and existing profiling warnings.

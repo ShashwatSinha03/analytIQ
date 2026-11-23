@@ -55,6 +55,20 @@ class Settings(BaseSettings):
         description="Maximum frequent categories returned in column profile",
     )
 
+    # Analytics Engine Configuration
+    DEFAULT_ANALYTICS_LIMIT: int = Field(
+        default=100,
+        description="Default row limit for analytical query results",
+    )
+    MAX_ANALYTICS_LIMIT: int = Field(
+        default=10_000,
+        description="Maximum allowed row limit for analytical queries",
+    )
+    QUERY_TIMEOUT_SECONDS: float = Field(
+        default=30.0,
+        description="Maximum execution timeout for analytical queries",
+    )
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: object) -> List[str]:
