@@ -67,29 +67,32 @@ graph TD
 
 ---
 
-## 4. Planned Analytical Pipeline (Sprints 1–5)
+## 4. Analytical Pipeline
 
-1. **Ingestion & Profiling (Sprint 1)**
-   - Upload CSV / Parquet / JSON.
-   - Infer strict column types, compute missingness, distributions, and cardinality.
-   - Ingest into DuckDB virtual tables.
+### 4.1 Ingestion & Profiling Engine (Implemented in Sprint 1)
+- **Supported Formats**: CSV (`.csv`) and Excel (`.xlsx`).
+- **Validation Pipeline**: Extension check, binary sniffing (null-byte detection for CSV, ZIP signature and OpenXML workbook inspection for XLSX), chunked stream upload with hard byte-limit enforcement, and row count limit checks.
+- **Storage Abstraction (`StorageBackend`)**: Original files are saved byte-for-byte in controlled storage (`LocalFileStorage`) under UUID-named files, protected against path traversal.
+- **Metadata Persistence (`MetadataStore`)**: Clean abstraction for cataloging dataset records and statistical profiles (`LocalMetadataStore` with atomic JSON writes), ready for seamless PostgreSQL/Supabase integration in future sprints.
+- **Profiling Engine (`profiler.py`)**:
+  - Inferred types: `numeric`, `categorical`, `datetime`, `boolean`, `text`.
+  - Non-mutating candidate identification: candidate datetime detection and candidate key/identifier detection.
+  - Descriptive statistics: mean, median, standard deviation, quartiles (Q25, Q75), minimum, maximum.
+  - Frequency distributions: top-K categories with occurrence counts and percentages.
+  - Data-quality warnings: duplicate rows, completely empty columns, high missingness (>20%), constant columns, inconsistent mixed types, and high cardinality.
 
-2. **Analytical Engine & Hypothesis Testing (Sprint 2)**
-   - Execute vectorized aggregations using DuckDB.
-   - Run parametric and non-parametric tests (t-test, Mann-Whitney U, ANOVA, Chi-Square).
-   - Ensure null hypotheses and p-values are programmatically verified.
-
-3. **Machine Learning & Anomaly Detection (Sprint 3)**
+### 4.2 Future Analytical Pipeline (Sprints 2–5)
+1. **Analytical Engine & Hypothesis Testing (Sprint 2)**
+   - Ingest cataloged datasets into DuckDB virtual tables.
+   - Vectorized aggregations and parametric/non-parametric tests (t-test, Mann-Whitney U, ANOVA, Chi-Square).
+2. **Machine Learning & Anomaly Detection (Sprint 3)**
    - Unsupervised outlier scoring (Isolation Forests, Local Outlier Factor).
    - Dimensionality reduction and clustering (PCA, UMAP, DBSCAN).
-
-4. **AI Reasoning Boundary (Sprint 4)**
+3. **AI Reasoning Boundary (Sprint 4)**
    - Natural language query -> validated analytical execution plan.
-   - Strict sandbox: The LLM does NOT execute arbitrary Python in production; it generates structured analytical plans validated against schema constraints.
-   - Groq API used as initial ultra-fast inference provider behind a generic interface.
-
-5. **Investigation & Evidence Synthesis (Sprint 5)**
-   - Synthesize evidence items into structured analytical findings with provenance citations.
+   - Groq API integration via provider abstraction.
+4. **Investigation & Evidence Synthesis (Sprint 5)**
+   - Evidence verification, automated hypothesis synthesis, and reproducible reports.
 
 ---
 

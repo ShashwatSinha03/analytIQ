@@ -1,5 +1,13 @@
-"""Ingestion module placeholder for Sprint 1+.
+"""Data ingestion module."""
 
-Will encapsulate file parsing, schema validation, type inference,
-and data cataloging for CSV, JSON, and Parquet uploads.
-"""
+from app.ingestion.service import IngestionService
+from app.ingestion.storage import LocalFileStorage, StorageBackend
+from app.ingestion.metadata_store import LocalMetadataStore, MetadataStore
+
+__all__ = [
+    "IngestionService",
+    "StorageBackend",
+    "LocalFileStorage",
+    "MetadataStore",
+    "LocalMetadataStore",
+]

@@ -13,10 +13,71 @@ logger = logging.getLogger(__name__)
 class AnalytIQException(Exception):
     """Base exception class for AnalytIQ domain errors."""
 
-    def __init__(self, message: str, status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR):
+    def __init__(
+        self,
+        message: str,
+        status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
+        code: str = "APPLICATION_ERROR",
+    ):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        self.code = code
+
+
+class DatasetNotFoundException(AnalytIQException):
+    """Raised when a requested dataset is not found in the metadata store."""
+
+    def __init__(self, dataset_id: str):
+        super().__init__(
+            message=f"Dataset with ID '{dataset_id}' was not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="DATASET_NOT_FOUND",
+        )
+
+
+class FileValidationException(AnalytIQException):
+    """Raised when an uploaded file fails integrity, extension, or format validation."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="FILE_VALIDATION_ERROR",
+        )
+
+
+class FileTooLargeException(AnalytIQException):
+    """Raised when an uploaded file exceeds the configured maximum size."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413),
+            code="FILE_TOO_LARGE",
+        )
+
+
+class RowLimitExceededException(AnalytIQException):
+    """Raised when an uploaded dataset exceeds the configured maximum row count."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            code="ROW_LIMIT_EXCEEDED",
+        )
+
+
+class DatasetProcessingException(AnalytIQException):
+    """Raised when an error occurs during parsing or profiling of dataset data."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            code="DATASET_PROCESSING_ERROR",
+        )
 
 
 def setup_exception_handlers(app: FastAPI) -> None:
@@ -64,13 +125,13 @@ def setup_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AnalytIQException)
     async def domain_exception_handler(request: Request, exc: AnalytIQException) -> JSONResponse:
-        logger.error("Domain exception on %s: %s", request.url.path, exc.message)
+        logger.error("Domain exception on %s: %s (code=%s)", request.url.path, exc.message, exc.code)
         return JSONResponse(
             status_code=exc.status_code,
             content={
                 "success": False,
                 "error": {
-                    "code": "APPLICATION_ERROR",
+                    "code": exc.code,
                     "message": exc.message,
                     "path": request.url.path,
                 },

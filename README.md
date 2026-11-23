@@ -150,6 +150,28 @@ Expected response:
 }
 ```
 
+### 5.4 Dataset Ingestion & Profiling Verification
+Upload and profile a dataset via curl:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/upload \
+  -F "file=@sample.csv" | jq .
+```
+
+List cataloged datasets:
+```bash
+curl -s http://localhost:8000/api/v1/datasets | jq .
+```
+
+Retrieve dataset details and profile:
+```bash
+curl -s http://localhost:8000/api/v1/datasets/<DATASET_ID> | jq .
+```
+
+Delete a dataset:
+```bash
+curl -X DELETE http://localhost:8000/api/v1/datasets/<DATASET_ID> | jq .
+```
+
 ---
 
 ## 6. Architecture & Development Guidelines

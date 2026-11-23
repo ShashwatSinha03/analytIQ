@@ -29,6 +29,32 @@ class Settings(BaseSettings):
         description="Allowed origins for Cross-Origin Resource Sharing",
     )
 
+    # Ingestion & Dataset Storage Configuration
+    MAX_UPLOAD_SIZE_BYTES: int = Field(
+        default=50 * 1024 * 1024,
+        description="Maximum upload file size in bytes (default 50MB)",
+    )
+    MAX_DATASET_ROWS: int = Field(
+        default=100_000,
+        description="Maximum allowed rows in ingested dataset",
+    )
+    DATA_STORAGE_DIR: str = Field(
+        default="data/storage",
+        description="Controlled local directory for uploaded raw dataset files",
+    )
+    METADATA_STORAGE_DIR: str = Field(
+        default="data/metadata",
+        description="Controlled local directory for dataset metadata and profiles",
+    )
+    DEFAULT_CSV_ENCODING: str = Field(
+        default="utf-8",
+        description="Default text encoding for CSV files",
+    )
+    CATEGORICAL_TOP_K: int = Field(
+        default=10,
+        description="Maximum frequent categories returned in column profile",
+    )
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: object) -> List[str]:

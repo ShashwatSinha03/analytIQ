@@ -52,3 +52,26 @@
 - **Logging Rules**: Strict prohibition of raw dataset dumps or PII in logs; logs capture schema shapes, query latency, and error codes only.
 - **Exception Sanitization**: FastAPI exception handlers convert internal server errors into sanitized JSON responses, masking stack traces from API consumers while logging full traces internally.
 - **Environment Management**: Pydantic Settings (`pydantic-settings`) validates all configuration at boot time, preventing the application from running in an invalid state.
+
+---
+
+## 6. Storage & Metadata Strategy (Sprint 1)
+
+- **Decision**: Introduce decoupled `StorageBackend` and `MetadataStore` abstractions with local filesystem and JSON implementations (`LocalFileStorage`, `LocalMetadataStore`).
+- **Context**: Datasets must be stored in raw format byte-for-byte, and their metadata and statistical profiles cataloged for retrieval.
+- **Rationale**:
+  - Eliminates premature external infrastructure dependencies (such as AWS S3 or Supabase PostgreSQL) during local development and testing.
+  - Keeps physical storage paths completely isolated from API responses (identifying datasets strictly by generated UUID4).
+  - Clean interface boundary ensures that migrating to cloud object storage (S3/GCS) or Supabase PostgreSQL requires implementing a single class without touching ingestion or profiling logic.
+- **Trade-off**: Local file storage is single-instance; clustering multiple backend replicas in later phases will require cloud object storage and a shared relational metadata database.
+
+---
+
+## 7. Non-Mutating Profiling & Candidate Inference Strategy
+
+- **Decision**: Treat inferred data types (such as datetime and unique identifiers) strictly as candidate annotations in the profile, without mutating the original dataset.
+- **Context**: Profiling attempts to recognize dates, timestamps, IDs, and mixed types to warn users and inform downstream analysis.
+- **Rationale**:
+  - Automatically converting columns (e.g. casting strings to dates or integers) can cause subtle data corruption, loss of timezone details, or silent conversion of edge cases.
+  - AnalytIQ's guiding principle is "analytical correctness over conversational fluency." Preserving the raw source data intact ensures full reproducibility and auditability.
+- **Trade-off**: Requires analytical queries in subsequent sprints to handle type casting explicitly based on candidate annotations.
