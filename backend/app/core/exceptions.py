@@ -136,6 +136,85 @@ class MLExecutionException(AnalytIQException):
         )
 
 
+class LLMException(AnalytIQException):
+    """Base exception for LLM and AI service failures."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
+        code: str = "LLM_ERROR",
+    ):
+        super().__init__(message=message, status_code=status_code, code=code)
+
+
+class LLMConfigurationException(LLMException):
+    """Raised when LLM API credentials or mandatory settings are missing."""
+
+    def __init__(self, message: str = "LLM service is not configured (API key missing)."):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="LLM_CONFIG_ERROR",
+        )
+
+
+class LLMServiceUnavailableException(LLMException):
+    """Raised when LLM provider is unreachable or reports server failure (5xx)."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="LLM_SERVICE_UNAVAILABLE",
+        )
+
+
+class LLMRateLimitException(LLMException):
+    """Raised when LLM provider rejects request due to rate limit (429)."""
+
+    def __init__(self, message: str = "LLM rate limit reached. Please try again later."):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_429_TOO_MANY_REQUESTS", 429),
+            code="LLM_RATE_LIMIT",
+        )
+
+
+class LLMTimeoutException(LLMException):
+    """Raised when LLM call exceeds maximum configured duration."""
+
+    def __init__(self, message: str, timeout_seconds: float):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_504_GATEWAY_TIMEOUT", 504),
+            code="LLM_TIMEOUT",
+        )
+        self.timeout_seconds = timeout_seconds
+
+
+class LLMParseException(LLMException):
+    """Raised when model returns malformed JSON or unparseable structured data."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            code="LLM_PARSE_ERROR",
+        )
+
+
+class PlanValidationException(AnalytIQException):
+    """Raised when an analytical plan fails deterministic schema, security, or capability validation."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="PLAN_VALIDATION_ERROR",
+        )
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

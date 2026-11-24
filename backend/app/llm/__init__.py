@@ -1,5 +1,5 @@
-"""LLM module placeholder for Sprint 4+.
+"""LLM service abstractions and Groq API client integration."""
 
-Will encapsulate provider-agnostic LLM client abstractions (starting with Groq API)
-and prompt templates for analytical query translation.
-"""
+from app.llm.client import GroqClient, LLMResult
+
+__all__ = ["GroqClient", "LLMResult"]

@@ -298,6 +298,26 @@ curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/ml/clusters \
   }' | jq .
 ```
 
+### AI Question Understanding & Planning (Sprint 4)
+
+Generate a validated investigation plan from natural language:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/plan \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "Why did revenue decrease in September?"
+  }' | jq .
+```
+
+Handle an ambiguous question (clarification required):
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/plan \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "Show growth"
+  }' | jq .
+```
+
 ---
 
 ## 6. Architecture & Development Guidelines

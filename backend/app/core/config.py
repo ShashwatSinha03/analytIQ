@@ -1,7 +1,7 @@
 """Application configuration management using Pydantic Settings."""
 
 from functools import lru_cache
-from typing import List
+from typing import List, Optional
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -101,6 +101,40 @@ class Settings(BaseSettings):
     ML_HIGH_CARDINALITY_THRESHOLD: int = Field(
         default=30,
         description="Maximum distinct values allowed for one-hot encoding a categorical column",
+    )
+
+    # LLM & AI Planning Configuration (Groq API)
+    GROQ_API_KEY: Optional[str] = Field(
+        default=None,
+        description="Groq API key for hosted LLM inference",
+    )
+    GROQ_MODEL: str = Field(
+        default="llama-3.3-70b-versatile",
+        description="Model identifier for Groq LLM inference",
+    )
+    GROQ_BASE_URL: str = Field(
+        default="https://api.groq.com/openai/v1",
+        description="Base URL for Groq API",
+    )
+    LLM_TIMEOUT_SECONDS: float = Field(
+        default=30.0,
+        description="Timeout for LLM API requests in seconds",
+    )
+    LLM_MAX_RETRIES: int = Field(
+        default=2,
+        description="Maximum retries for transient LLM API failures",
+    )
+    LLM_MAX_QUESTION_LENGTH: int = Field(
+        default=500,
+        description="Maximum character length permitted for analytical question inputs",
+    )
+    LLM_MAX_PLAN_STEPS: int = Field(
+        default=10,
+        description="Maximum number of steps permitted in an investigation plan",
+    )
+    LLM_CONTEXT_MAX_COLUMNS: int = Field(
+        default=50,
+        description="Maximum columns included in the dataset context prompt",
     )
 
     @field_validator("CORS_ORIGINS", mode="before")

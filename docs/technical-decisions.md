@@ -205,3 +205,52 @@
   - Evaluation metric safety: mathematical prerequisites are strictly checked. If $k < 2$, all points are noise, or $N < 3$, metrics are marked unavailable with explanatory notes rather than throwing exceptions or returning NaN.
   - Subsampling: datasets exceeding `ML_EVALUATION_MAX_SAMPLES = 5000` are evaluated using a deterministic representative sample ($RNG=42$), keeping response latency sub-second.
 - **Trade-off**: DBSCAN requires parameter tuning (`eps` and `min_samples`); the API provides clear guidance that scaling and eps significantly alter density boundaries.
+
+---
+
+## 17. Separation of AI Planning from Deterministic Execution (Sprint 4)
+
+- **Decision**: The LLM planning layer is strictly decoupled from analytical and ML execution engines. The planning endpoint compiles and validates plans without executing them (`execution_status = "not_executed"`).
+- **Context**: Autonomous LLM execution creates risks of resource exhaustion, non-deterministic side-effects, and code injection vulnerabilities.
+- **Rationale**:
+  - The LLM acts exclusively as a semantic translator and plan compiler, converting natural language questions into structured `InvestigationPlan` specifications.
+  - Multi-step orchestration and execution are reserved for Sprint 5.
+  - Users and downstream consumers can inspect, review, or modify the generated plan before execution.
+- **Trade-off**: Users do not immediately receive numeric answers in this sprint; however, plan predictability and safety are mathematically guaranteed.
+
+---
+
+## 18. Prompt Engineering & Zero-Code Injection Policy (Sprint 4)
+
+- **Decision**: Prompts strictly prohibit generating executable SQL, Python, or shell code. All planning outputs must adhere to structured JSON contracts containing only pre-approved analytical operation types.
+- **Context**: Allowing an LLM to generate raw SQL or Python exposes the platform to SQL injection, arbitrary code execution, and data corruption.
+- **Rationale**:
+  - System prompts enforce strict constraints: the LLM must only output structured parameters for existing analytical operations (`aggregate`, `filter`, `time_series`, `compare`, `correlate`, `rank`, `detect_anomalies`, `cluster`).
+  - Target execution engines are constrained to an explicit whitelist (`duckdb`, `scikit-learn`, `scipy`).
+  - The deterministic `PlanValidator` scans questions, descriptions, assumptions, and parameters against a compiled regex library of forbidden SQL and Python primitives (`SELECT`, `INSERT`, `DROP`, `UNION`, `import`, `eval`, `exec`). Any matches immediately fail validation.
+- **Trade-off**: The platform cannot execute ad-hoc custom Python functions, but is immune to code-injection exploits.
+
+---
+
+## 19. Bounded Dataset Context Strategy (Sprint 4)
+
+- **Decision**: The LLM is provided only with concise metadata summaries from the dataset profiling report, never raw data rows.
+- **Context**: Sending full datasets or raw records to an LLM wastes tokens, exceeds model context windows, risks data privacy leaks, and slows down inference.
+- **Rationale**:
+  - `DatasetContextBuilder` compiles a compact summary: dataset dimensions, column names, inferred analytical types, null percentages, candidate roles (metric, date, dimension, identifier), and small statistical bounds (min, max, mean, top 3 categorical values).
+  - Context size is strictly capped by `LLM_CONTEXT_MAX_COLUMNS = 50`.
+  - Profiling summaries give the LLM all information necessary to map columns and understand distributions without raw row ingestion.
+- **Trade-off**: The LLM cannot perform row-level textual nuance inspection, but operates with sub-second context generation and low token consumption.
+
+---
+
+## 20. Semantic Column Mapping & Ambiguity Discipline (Sprint 4)
+
+- **Decision**: Column mapping prioritizes deterministic exact matches and normalized synonyms, strictly prevents hallucinated columns, and forces clarification when user terms are ambiguous.
+- **Context**: Users ask questions with colloquial terms (e.g. "sales" instead of "revenue", "user" instead of "customer_id", or "growth" without specifying whether revenue or volume is intended).
+- **Rationale**:
+  - `SemanticMapper` resolves exact matches, normalized snake_case variations, and analytical domain synonyms.
+  - Anti-hallucination guarantee: Every mapped column is validated against the physical dataset schema. If an LLM proposes a column not present in the dataset, it is discarded (`mapped_column = None`).
+  - When a term is ambiguous (e.g. "customer" matching both `customer_id` and `customer_signup_date`), the system flags `is_ambiguous = True`, sets `requires_clarification = True`, and returns candidate interpretations with a focused clarification question.
+  - When clarification is needed, the planner returns immediately, avoiding wasteful secondary LLM planning calls.
+- **Trade-off**: Vague questions require an interactive clarification step rather than the system making arbitrary assumptions, ensuring analytical correctness over blind guesswork.

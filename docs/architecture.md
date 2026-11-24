@@ -118,12 +118,35 @@ graph TD
      - Deterministic representative subsampling for large datasets ($N > 5000$).
      - Strict edge-case protection: safely disables metrics for single-cluster results, all-noise DBSCAN, or $N < 3$.
 
-### 4.4 Future Analytical Pipeline (Sprints 4–5)
-1. **AI Reasoning Boundary (Sprint 4)**
-   - Natural language query -> validated analytical and ML execution plan.
-   - Groq API integration via provider abstraction.
-2. **Investigation & Evidence Synthesis (Sprint 5)**
-   - Evidence verification, automated hypothesis synthesis, and reproducible reports.
+### 4.4 AI Question Understanding & Planning Layer (Implemented in Sprint 4)
+- **Engine Architecture**: Natural language understanding, semantic column mapping, and deterministic plan compilation layer powered by Groq API (hosted LLM inference) and deterministic Pydantic/Python validators.
+- **Components & Execution Flow**:
+  1. **Hosted LLM Client (`GroqClient`)**:
+     - Async HTTP requests via `httpx.AsyncClient` targeting Groq API (`GROQ_MODEL=llama-3.3-70b-versatile`).
+     - Hardened retry policy with exponential backoff for transient errors (429 rate limit, 5xx gateway/server errors).
+     - Dedicated exception mapping: `LLMConfigurationException`, `LLMRateLimitException`, `LLMTimeoutException`, `LLMServiceUnavailableException`, and `LLMParseException`.
+     - Zero leakage of API keys in logs, exceptions, or client payloads.
+  2. **Dataset Context Builder (`DatasetContextBuilder`)**:
+     - Extracts bounded, token-efficient metadata summaries from dataset profiling reports (row/column counts, candidate metrics, candidate dates, candidate dimensions, candidate identifiers, and numeric/categorical statistics).
+     - Enforces column limits (`LLM_CONTEXT_MAX_COLUMNS=50`) to protect context boundaries without passing raw dataset rows.
+  3. **Intent Classifier (`IntentClassifier`)**:
+     - Structured JSON classification across 9 analytical intents (`aggregation`, `comparison`, `trend_analysis`, `correlation_analysis`, `anomaly_investigation`, `segmentation_and_clustering`, `ranking`, `exploratory_analysis`, `unsupported_or_ambiguous`).
+     - Extracts candidate metrics, dimensions, time references, and filters.
+     - Ambiguity detection: Identifies underspecified queries and formulates focused clarification questions.
+  4. **Semantic Column Mapper (`SemanticMapper`)**:
+     - Resolves natural language user terminology to physical dataset columns with confidence scoring and ambiguity flags.
+     - Deterministic-first: prioritized exact matching, normalized stemming, and domain synonyms.
+     - Schema boundary guarantee: All proposed columns are strictly validated against the dataset schema; hallucinated columns are rejected (`mapped_column=None`).
+  5. **Deterministic Plan Validator (`PlanValidator`)**:
+     - Prohibits model-generated code: Regex scanners reject arbitrary SQL (`SELECT`, `INSERT`, `DROP`, `UNION`, `--`, `;`) and Python primitives (`import`, `eval`, `exec`, `os.system`).
+     - Validates column existence, analytical operation compatibility (numeric metrics, datetime dimensions, categorical groups), step dependencies (DAG ordering without forward references), and step ceilings (`LLM_MAX_PLAN_STEPS=10`).
+  6. **Planning API (`POST /api/v1/datasets/{dataset_id}/plan`)**:
+     - Generates structured, validated `InvestigationPlan` with `execution_status: "not_executed"`. Never triggers autonomous execution.
+
+### 4.5 Future Analytical Pipeline (Sprint 5)
+1. **Investigation & Evidence Synthesis (Sprint 5)**
+   - Controlled multi-step execution orchestration of validated investigation plans.
+   - Evidence verification, automated hypothesis synthesis, and reproducible analytical reports.
 
 ---
 

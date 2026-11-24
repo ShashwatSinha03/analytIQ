@@ -47,6 +47,20 @@ from app.schemas.ml import (
     ClusterAssignmentRecord,
     ClusteringResponse,
 )
+from app.schemas.planning import (
+    IntentCategory,
+    ExpectedOutputType,
+    PlanOperationType,
+    ExecutionEngine,
+    SemanticColumnMapping,
+    PlanClarification,
+    PlanStep,
+    InvestigationPlan,
+    PlanValidationResult,
+    LLMMetadata,
+    PlanningRequest,
+    PlanningResponse,
+)
 
 __all__ = [
     "HealthResponse",
@@ -92,4 +106,16 @@ __all__ = [
     "ClusteringEvaluationMetrics",
     "ClusterAssignmentRecord",
     "ClusteringResponse",
+    "IntentCategory",
+    "ExpectedOutputType",
+    "PlanOperationType",
+    "ExecutionEngine",
+    "SemanticColumnMapping",
+    "PlanClarification",
+    "PlanStep",
+    "InvestigationPlan",
+    "PlanValidationResult",
+    "LLMMetadata",
+    "PlanningRequest",
+    "PlanningResponse",
 ]
