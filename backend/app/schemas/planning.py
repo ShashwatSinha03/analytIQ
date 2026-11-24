@@ -1,8 +1,17 @@
 """Pydantic schemas and contracts for AI Question Understanding and Planning."""
 
 from enum import Enum
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List, Optional, Union
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.schemas.analytics import (
+    AggregationFunction,
+    CorrelationMethod,
+    FilterOperator,
+    RankingMethod,
+    SortDirection,
+    TimeInterval,
+)
+from app.schemas.ml import AnomalyAlgorithm, ClusteringAlgorithm
 
 
 class IntentCategory(str, Enum):
@@ -48,6 +57,124 @@ class ExecutionEngine(str, Enum):
     SCIKIT_LEARN = "scikit-learn"
     SCIPY = "scipy"
 
+
+class AssumptionCategory(str, Enum):
+    """Classification of analytical assumptions."""
+    VERIFIED = "verified"
+    INFERRED = "inferred"
+    UNVERIFIED = "unverified"
+
+
+class PlanAssumption(BaseModel):
+    """Structured analytical assumption with verified, inferred, or unverified classification."""
+    statement: str = Field(..., description="Analytical assumption description")
+    category: AssumptionCategory = Field(
+        default=AssumptionCategory.INFERRED,
+        description="Confidence category: verified (backed by metadata), inferred (derived from context), or unverified",
+    )
+    evidence: Optional[str] = Field(
+        default=None,
+        description="Dataset metadata evidence supporting this assumption if verified/inferred",
+    )
+
+
+# ==============================================================================
+# Strict Parameter Schemas for Plan Operations (Security Allowlist Boundary)
+# ==============================================================================
+
+class AggregateParameters(BaseModel):
+    """Strict parameters for 'aggregate' operation."""
+    function: AggregationFunction = Field(..., description="Aggregation operation")
+    column: Optional[str] = Field(default=None, description="Column to aggregate")
+    group_by: Optional[List[str]] = Field(default=None, description="Categorical or discrete grouping columns")
+    model_config = ConfigDict(extra="forbid")
+
+
+class FilterParameters(BaseModel):
+    """Strict parameters for 'filter' operation."""
+    column: str = Field(..., description="Target dataset column")
+    operator: FilterOperator = Field(..., description="Comparison operator")
+    value: Optional[Union[str, int, float, bool, List[Any]]] = Field(default=None, description="Comparison value")
+    model_config = ConfigDict(extra="forbid")
+
+
+class TimeSeriesParameters(BaseModel):
+    """Strict parameters for 'time_series' operation."""
+    date_column: str = Field(..., description="Datetime column to bucket")
+    interval: TimeInterval = Field(..., description="Time interval: daily, weekly, monthly, quarterly, yearly")
+    metric_column: Optional[str] = Field(default=None, description="Metric column to track over time")
+    function: Optional[AggregationFunction] = Field(default=AggregationFunction.SUM, description="Aggregation function")
+    model_config = ConfigDict(extra="forbid")
+
+
+class CompareParameters(BaseModel):
+    """Strict parameters for 'compare' operation."""
+    metric_column: str = Field(..., description="Continuous numeric metric to compare")
+    group_column: str = Field(..., description="Categorical dimension defining cohorts")
+    model_config = ConfigDict(extra="forbid")
+
+
+class CorrelateParameters(BaseModel):
+    """Strict parameters for 'correlate' operation."""
+    x_column: str = Field(..., description="First continuous numeric metric")
+    y_column: str = Field(..., description="Second continuous numeric metric")
+    method: Optional[CorrelationMethod] = Field(
+        default=CorrelationMethod.PEARSON,
+        description="Correlation calculation method",
+    )
+    model_config = ConfigDict(extra="forbid")
+
+
+class RankParameters(BaseModel):
+    """Strict parameters for 'rank' operation."""
+    order_by: str = Field(..., description="Column or alias to order by")
+    direction: Optional[SortDirection] = Field(default=SortDirection.DESC, description="Ranking direction")
+    top_n: int = Field(default=5, ge=1, le=1000, description="Top-N cutoff threshold")
+    partition_by: Optional[List[str]] = Field(default=None, description="Grouping partitions for window ranking")
+    ranking_method: Optional[RankingMethod] = Field(default=RankingMethod.DENSE_RANK, description="Window rank function")
+    model_config = ConfigDict(extra="forbid")
+
+
+class AnomalyParameters(BaseModel):
+    """Strict parameters for 'detect_anomalies' operation."""
+    algorithm: AnomalyAlgorithm = Field(
+        default=AnomalyAlgorithm.ISOLATION_FOREST,
+        description="Algorithm: isolation_forest or robust_zscore",
+    )
+    features: Optional[List[str]] = Field(default=None, description="Numeric and low-cardinality features to evaluate")
+    contamination: Optional[float] = Field(default=0.05, ge=0.001, le=0.5, description="Expected contamination proportion")
+    z_score_threshold: Optional[float] = Field(default=3.0, ge=1.0, le=10.0, description="Outlier threshold for robust zscore")
+    model_config = ConfigDict(extra="forbid")
+
+
+class ClusterParameters(BaseModel):
+    """Strict parameters for 'cluster' operation."""
+    algorithm: ClusteringAlgorithm = Field(
+        default=ClusteringAlgorithm.KMEANS,
+        description="Clustering algorithm: kmeans or dbscan",
+    )
+    features: Optional[List[str]] = Field(default=None, description="Feature columns for clustering")
+    k: Optional[int] = Field(default=3, ge=2, le=20, description="Number of clusters for K-Means")
+    eps: Optional[float] = Field(default=0.5, ge=0.01, le=100.0, description="Neighborhood radius for DBSCAN")
+    min_samples: Optional[int] = Field(default=5, ge=1, le=500, description="Minimum samples per core for DBSCAN")
+    model_config = ConfigDict(extra="forbid")
+
+
+OPERATION_PARAMETER_SCHEMAS = {
+    PlanOperationType.AGGREGATE: AggregateParameters,
+    PlanOperationType.FILTER: FilterParameters,
+    PlanOperationType.TIME_SERIES: TimeSeriesParameters,
+    PlanOperationType.COMPARE: CompareParameters,
+    PlanOperationType.CORRELATE: CorrelateParameters,
+    PlanOperationType.RANK: RankParameters,
+    PlanOperationType.DETECT_ANOMALIES: AnomalyParameters,
+    PlanOperationType.CLUSTER: ClusterParameters,
+}
+
+
+# ==============================================================================
+# Semantic Mapping & Planning Schemas
+# ==============================================================================
 
 class SemanticColumnMapping(BaseModel):
     """Semantic mapping from user terminology to dataset column."""
@@ -117,9 +244,28 @@ class InvestigationPlan(BaseModel):
     )
     steps: List[PlanStep] = Field(default_factory=list, description="Ordered investigation steps")
     expected_outputs: List[str] = Field(default_factory=list, description="Final deliverables from the plan")
-    assumptions: List[str] = Field(default_factory=list, description="Analytical assumptions made by the planner")
+    assumptions: List[PlanAssumption] = Field(
+        default_factory=list,
+        description="Categorized analytical assumptions (verified, inferred, or unverified)",
+    )
     warnings: List[str] = Field(default_factory=list, description="Data quality or methodology warnings")
     limitations: List[str] = Field(default_factory=list, description="Known analytical limitations of the approach")
+
+    @field_validator("assumptions", mode="before")
+    @classmethod
+    def assemble_assumptions(cls, v: Any) -> List[Any]:
+        """Convert string assumptions or dictionary assumptions to PlanAssumption models."""
+        if not isinstance(v, list):
+            return []
+        formatted = []
+        for item in v:
+            if isinstance(item, str):
+                formatted.append(PlanAssumption(statement=item, category=AssumptionCategory.INFERRED))
+            elif isinstance(item, dict):
+                formatted.append(item)
+            elif isinstance(item, PlanAssumption):
+                formatted.append(item)
+        return formatted
 
 
 class PlanValidationResult(BaseModel):

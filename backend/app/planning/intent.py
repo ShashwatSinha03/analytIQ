@@ -1,6 +1,7 @@
 """Analytical intent understanding and entity extraction module."""
 
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from app.core.exceptions import LLMParseException
 from app.llm.client import GroqClient, LLMResult
@@ -85,6 +86,28 @@ class IntentClassifier:
             logger.warning("Unrecognized primary_intent '%s', defaulting to unsupported_or_ambiguous", intent_str)
             primary_intent = IntentCategory.UNSUPPORTED_OR_AMBIGUOUS
 
+        capabilities = data.get("relevant_capabilities", [])
+        if not isinstance(capabilities, list):
+            capabilities = []
+        capabilities = [str(c) for c in capabilities]
+
+        # Refine intent: ensure metric changes over time are not conflated with anomaly investigations
+        explicit_anomaly_keywords = {"anomaly", "anomalies", "outlier", "outliers", "unusual", "irregular", "fraud", "spike"}
+        question_words = set(re.findall(r"\w+", question.lower()))
+        has_explicit_anomaly = bool(question_words & explicit_anomaly_keywords)
+
+        metric_change_keywords = {
+            "decrease", "drop", "dropped", "fell", "fall", "decline", "declined",
+            "increase", "increased", "growth", "grow", "change", "changed", "trend",
+        }
+        has_metric_change = bool(question_words & metric_change_keywords)
+
+        if primary_intent == IntentCategory.ANOMALY_INVESTIGATION and not has_explicit_anomaly and has_metric_change:
+            logger.info("Refining primary_intent from anomaly_investigation to trend_analysis for question: '%s'", question)
+            primary_intent = IntentCategory.TREND_ANALYSIS
+            if "anomaly_detection" not in capabilities:
+                capabilities.append("anomaly_detection")
+
         # Parse expected output type with fallback
         output_str = data.get("expected_output_type", "table")
         try:
@@ -124,9 +147,6 @@ class IntentClassifier:
             filters = []
 
         comparison_reqs = data.get("comparison_requirements")
-        capabilities = data.get("relevant_capabilities", [])
-        if not isinstance(capabilities, list):
-            capabilities = []
 
         return IntentAnalysisResult(
             primary_intent=primary_intent,

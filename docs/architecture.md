@@ -131,16 +131,19 @@ graph TD
      - Enforces column limits (`LLM_CONTEXT_MAX_COLUMNS=50`) to protect context boundaries without passing raw dataset rows.
   3. **Intent Classifier (`IntentClassifier`)**:
      - Structured JSON classification across 9 analytical intents (`aggregation`, `comparison`, `trend_analysis`, `correlation_analysis`, `anomaly_investigation`, `segmentation_and_clustering`, `ranking`, `exploratory_analysis`, `unsupported_or_ambiguous`).
-     - Extracts candidate metrics, dimensions, time references, and filters.
-     - Ambiguity detection: Identifies underspecified queries and formulates focused clarification questions.
-  4. **Semantic Column Mapper (`SemanticMapper`)**:
+     - Refined temporal semantics: Metric declines and trajectory changes (e.g. "Why did revenue decrease in September?") map primarily to `trend_analysis` or `comparison`, treating anomaly detection only as a supporting capability rather than equating every decrease with an anomaly.
+     - Ambiguity detection: Identifies underspecified queries and multi-year temporal ambiguities, formulating focused clarification questions.
+  4. **Semantic Column Mapper & Consistency (`SemanticMapper`)**:
      - Resolves natural language user terminology to physical dataset columns with confidence scoring and ambiguity flags.
      - Deterministic-first: prioritized exact matching, normalized stemming, and domain synonyms.
-     - Schema boundary guarantee: All proposed columns are strictly validated against the dataset schema; hallucinated columns are rejected (`mapped_column=None`).
+     - Column Mapping Consistency: Every column referenced in execution step parameters, filters, grouping dimensions, and ML feature sets is verified against `mapped_metrics` and `mapped_dimensions`. Unmapped or nonexistent columns fail validation.
   5. **Deterministic Plan Validator (`PlanValidator`)**:
-     - Prohibits model-generated code: Regex scanners reject arbitrary SQL (`SELECT`, `INSERT`, `DROP`, `UNION`, `--`, `;`) and Python primitives (`import`, `eval`, `exec`, `os.system`).
-     - Validates column existence, analytical operation compatibility (numeric metrics, datetime dimensions, categorical groups), step dependencies (DAG ordering without forward references), and step ceilings (`LLM_MAX_PLAN_STEPS=10`).
-  6. **Planning API (`POST /api/v1/datasets/{dataset_id}/plan`)**:
+     - Structural security boundary: Uses strict Pydantic operation parameter schemas (`AggregateParameters`, `TimeSeriesParameters`, `CompareParameters`, `CorrelateParameters`, `RankParameters`, `AnomalyParameters`, `ClusterParameters`) with `extra="forbid"`, enforcing strict type constraints, parameter ranges, and operation allowlists.
+     - Prohibits model-generated code: Regex scanners supplement structural validation by blocking SQL keywords (`SELECT`, `INSERT`, `DROP`, `UNION`, `--`, `;`) and Python primitives (`import`, `eval`, `exec`, `os.system`).
+     - Validates step dependencies (DAG ordering without forward references or cycles) and enforces step ceilings (`LLM_MAX_PLAN_STEPS=10`).
+  6. **Categorized Assumption Engine**:
+     - Classifies assumptions into `verified` (grounded in metadata), `inferred` (contextually deduced, e.g. single-year temporal inference), and `unverified` (e.g. unspecified timezone or external business context). Multi-year datasets without specified year trigger interactive clarification.
+  7. **Planning API (`POST /api/v1/datasets/{dataset_id}/plan`)**:
      - Generates structured, validated `InvestigationPlan` with `execution_status: "not_executed"`. Never triggers autonomous execution.
 
 ### 4.5 Future Analytical Pipeline (Sprint 5)

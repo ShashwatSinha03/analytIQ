@@ -254,3 +254,29 @@
   - When a term is ambiguous (e.g. "customer" matching both `customer_id` and `customer_signup_date`), the system flags `is_ambiguous = True`, sets `requires_clarification = True`, and returns candidate interpretations with a focused clarification question.
   - When clarification is needed, the planner returns immediately, avoiding wasteful secondary LLM planning calls.
 - **Trade-off**: Vague questions require an interactive clarification step rather than the system making arbitrary assumptions, ensuring analytical correctness over blind guesswork.
+
+---
+
+## 21. Column Mapping Consistency & Provenance Guarantee (Sprint 4 Closure)
+
+- **Decision**: Every column referenced in analytical step parameters, filters, groupings, and ML features must possess an explicit, validated entry in `mapped_metrics` or `mapped_dimensions`.
+- **Context**: LLM-generated execution steps could potentially reference columns that were never mapped from the user's natural language question, creating a disconnect between user intent and execution steps.
+- **Rationale**:
+  - The planner traces every referenced column across all execution steps.
+  - Valid columns introduced in execution steps are registered in `mapped_metrics` or `mapped_dimensions` with full provenance tracking.
+  - Any reference to an unmapped or nonexistent column triggers an immediate validation failure (`PlanValidationResult(valid=False)`).
+  - Guarantees 100% bidirectional traceability between user intent and executed operations.
+- **Trade-off**: Plans must be fully explicit about all column dependencies, preventing implicit or undeclared column access.
+
+---
+
+## 22. Categorized Assumption Discipline & Temporal Disambiguation (Sprint 4 Closure)
+
+- **Decision**: Analytical assumptions are strictly typed into `verified` (dataset metadata facts), `inferred` (deduced from single-year or contextual evidence), and `unverified` (unspecified parameters such as timezone offsets). Month references without an explicit year trigger interactive clarification if multiple calendar years exist.
+- **Context**: LLMs tend to invent facts (e.g. declaring "data is in UTC" or inventing a year for "September") when time references are underspecified.
+- **Rationale**:
+  - `PlanAssumption` provides typed classification (`verified`, `inferred`, `unverified`) with supporting evidence.
+  - When a user asks about a month without specifying a year, the planner checks dataset coverage. If multiple years exist, it halts execution and issues a structured clarification request.
+  - If a single year is present, the year is inferred with an explicit `inferred` assumption.
+  - Timezone omissions are explicitly flagged as `unverified` assumptions rather than invented truths.
+- **Trade-off**: Increases interactive clarification for multi-year queries, preventing inaccurate cross-year comparisons.

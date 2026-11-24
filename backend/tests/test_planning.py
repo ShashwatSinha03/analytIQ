@@ -23,11 +23,13 @@ from app.planning.semantic_mapper import SemanticMapper
 from app.planning.validator import PlanValidator
 from app.schemas.dataset import DatasetMetadata
 from app.schemas.planning import (
+    AssumptionCategory,
     ExecutionEngine,
     ExpectedOutputType,
     IntentCategory,
     InvestigationPlan,
     LLMMetadata,
+    PlanAssumption,
     PlanClarification,
     PlanOperationType,
     PlanStep,
@@ -430,10 +432,12 @@ def test_plan_validator_accepts_valid_multistep_plan(sample_columns: List[Column
         confidence=0.9,
         requires_clarification=False,
         mapped_metrics=[
-            SemanticColumnMapping(user_term="revenue", mapped_column="revenue", confidence=1.0, reasoning="Exact match")
+            SemanticColumnMapping(user_term="revenue", mapped_column="revenue", confidence=1.0, reasoning="Exact match"),
+            SemanticColumnMapping(user_term="cost", mapped_column="cost", confidence=1.0, reasoning="Exact match"),
         ],
         mapped_dimensions=[
-            SemanticColumnMapping(user_term="category", mapped_column="category", confidence=1.0, reasoning="Exact match")
+            SemanticColumnMapping(user_term="category", mapped_column="category", confidence=1.0, reasoning="Exact match"),
+            SemanticColumnMapping(user_term="order_date", mapped_column="order_date", confidence=1.0, reasoning="Exact match"),
         ],
         steps=[
             PlanStep(
@@ -815,3 +819,264 @@ def test_planning_api_dataset_not_found(client: TestClient):
     )
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "DATASET_NOT_FOUND"
+
+
+# ==============================================================================
+# 7. Sprint 4 Closure Correction Tests
+# ==============================================================================
+
+def test_plan_validator_rejects_unmapped_column_consistency(sample_columns: List[ColumnProfile]):
+    validator = PlanValidator(sample_columns)
+
+    # Step references 'revenue' and 'cost', but 'cost' is omitted from mapped_metrics
+    plan = InvestigationPlan(
+        plan_id="p1",
+        dataset_id="ds1",
+        original_question="Compare revenue and cost",
+        intent=IntentCategory.AGGREGATION,
+        confidence=0.9,
+        mapped_metrics=[
+            SemanticColumnMapping(user_term="revenue", mapped_column="revenue", confidence=1.0, reasoning="Exact match")
+            # 'cost' is NOT mapped
+        ],
+        steps=[
+            PlanStep(
+                step_number=1,
+                step_id="step_1",
+                description="Sum unmapped cost",
+                operation_type=PlanOperationType.AGGREGATE,
+                target_engine=ExecutionEngine.DUCKDB,
+                parameters={"function": "sum", "column": "cost"},
+                depends_on=[],
+                expected_output="Cost sum",
+            )
+        ],
+    )
+
+    res = validator.validate_plan(plan)
+    assert res.valid is False
+    assert any("Column mapping inconsistency" in err and "cost" in err for err in res.errors)
+
+
+def test_plan_validator_rejects_unexpected_extra_parameters(sample_columns: List[ColumnProfile]):
+    validator = PlanValidator(sample_columns)
+
+    plan = InvestigationPlan(
+        plan_id="p1",
+        dataset_id="ds1",
+        original_question="Sum revenue",
+        intent=IntentCategory.AGGREGATION,
+        confidence=0.9,
+        mapped_metrics=[
+            SemanticColumnMapping(user_term="revenue", mapped_column="revenue", confidence=1.0, reasoning="Exact match")
+        ],
+        steps=[
+            PlanStep(
+                step_number=1,
+                step_id="step_1",
+                description="Sum revenue with unexpected parameter",
+                operation_type=PlanOperationType.AGGREGATE,
+                target_engine=ExecutionEngine.DUCKDB,
+                # 'custom_sql_clause' is an unexpected forbidden extra parameter
+                parameters={"function": "sum", "column": "revenue", "custom_sql_clause": "WHERE 1=1"},
+                depends_on=[],
+                expected_output="Sum",
+            )
+        ],
+    )
+
+    res = validator.validate_plan(plan)
+    assert res.valid is False
+    assert any("Extra inputs are not permitted" in err or "custom_sql_clause" in err for err in res.errors)
+
+
+def test_plan_validator_rejects_malformed_parameter_bounds(sample_columns: List[ColumnProfile]):
+    validator = PlanValidator(sample_columns)
+
+    plan = InvestigationPlan(
+        plan_id="p1",
+        dataset_id="ds1",
+        original_question="Rank products",
+        intent=IntentCategory.RANKING,
+        confidence=0.9,
+        mapped_metrics=[
+            SemanticColumnMapping(user_term="revenue", mapped_column="revenue", confidence=1.0, reasoning="Exact match")
+        ],
+        steps=[
+            PlanStep(
+                step_number=1,
+                step_id="step_1",
+                description="Rank products with negative top_n",
+                operation_type=PlanOperationType.RANK,
+                target_engine=ExecutionEngine.DUCKDB,
+                parameters={"order_by": "revenue", "top_n": -5},  # Invalid ge=1 constraint
+                depends_on=[],
+                expected_output="Top products",
+            )
+        ],
+    )
+
+    res = validator.validate_plan(plan)
+    assert res.valid is False
+    assert any("top_n" in err for err in res.errors)
+
+
+@pytest.mark.asyncio
+async def test_intent_classification_metric_decrease_is_trend_not_anomaly():
+    # Model mistakenly proposes anomaly_investigation for a metric decrease
+    mock_resp = {
+        "primary_intent": "anomaly_investigation",
+        "confidence": 0.9,
+        "metrics": ["revenue"],
+        "dimensions": [],
+        "time_references": ["September"],
+        "filters": [],
+        "expected_output_type": "time_series",
+        "relevant_capabilities": ["duckdb_analytics"],
+        "is_ambiguous": False,
+    }
+    client = MockGroqClient([mock_resp])
+    classifier = IntentClassifier(client)
+    res = await classifier.classify_intent("Why did revenue decrease in September?", "context")
+
+    # System must refine primary intent to trend_analysis, preserving anomaly_detection as capability
+    assert res.primary_intent == IntentCategory.TREND_ANALYSIS
+    assert "anomaly_detection" in res.relevant_capabilities
+
+
+@pytest.mark.asyncio
+async def test_intent_classification_explicit_anomaly_remains_anomaly():
+    mock_resp = {
+        "primary_intent": "anomaly_investigation",
+        "confidence": 0.95,
+        "metrics": ["revenue"],
+        "dimensions": [],
+        "time_references": [],
+        "filters": [],
+        "expected_output_type": "anomalies",
+        "relevant_capabilities": ["anomaly_detection"],
+        "is_ambiguous": False,
+    }
+    client = MockGroqClient([mock_resp])
+    classifier = IntentClassifier(client)
+    res = await classifier.classify_intent("Find unusual outliers in revenue", "context")
+
+    # Explicit anomaly query stays anomaly_investigation
+    assert res.primary_intent == IntentCategory.ANOMALY_INVESTIGATION
+
+
+@pytest.mark.asyncio
+async def test_temporal_ambiguity_triggers_clarification_on_multi_year_dataset(sample_metadata: DatasetMetadata):
+    # Multi-year dataset (2024 and 2026 present in date column samples)
+    cols = [
+        ColumnProfile(
+            name="order_date",
+            inferred_type="datetime",
+            null_count=0,
+            null_percentage=0.0,
+            non_null_count=100,
+            unique_count=90,
+            duplicate_count=10,
+            candidate_datetime=True,
+            categorical_summary=CategoricalSummary(
+                top_values=[
+                    CategoricalValueFrequency(value="2024-09-01", count=50, percentage=50.0),
+                    CategoricalValueFrequency(value="2026-09-01", count=50, percentage=50.0),
+                ]
+            ),
+        ),
+        ColumnProfile(
+            name="revenue",
+            inferred_type="numeric",
+            null_count=0,
+            null_percentage=0.0,
+            non_null_count=100,
+            unique_count=90,
+            duplicate_count=10,
+            numeric_summary=NumericSummary(mean=100.0, median=100.0, min=1.0, max=200.0),
+        ),
+    ]
+    profile = DatasetProfile(dataset_id="multi-year-ds", duplicate_rows_count=0, duplicate_rows_percentage=0.0, columns=cols, warnings=[])
+
+    class MultiYearStore:
+        def get_metadata(self, ds_id: str):
+            return sample_metadata
+
+        def get_profile(self, ds_id: str):
+            return profile
+
+    mock_intent = {
+        "primary_intent": "trend_analysis",
+        "confidence": 0.9,
+        "metrics": ["revenue"],
+        "dimensions": ["order_date"],
+        "time_references": ["September"],
+        "filters": [],
+        "expected_output_type": "time_series",
+        "relevant_capabilities": ["duckdb_analytics"],
+        "is_ambiguous": False,
+    }
+    groq_client = MockGroqClient([mock_intent])
+    planner = InvestigationPlanner(metadata_store=MultiYearStore(), groq_client=groq_client)
+
+    # Question mentions September without year
+    res = await planner.generate_plan("multi-year-ds", "Why did revenue decrease in September?")
+
+    assert res.plan.requires_clarification is True
+    assert "multiple years" in res.plan.clarification.reason.lower()
+    assert "2024" in res.plan.clarification.clarification_question
+    assert "2026" in res.plan.clarification.clarification_question
+
+
+@pytest.mark.asyncio
+async def test_temporal_inference_single_year_dataset(sample_metadata: DatasetMetadata, sample_profile: DatasetProfile):
+    # Single-year dataset (orders_q3.csv with 2026 upload timestamp)
+    class SingleYearStore:
+        def get_metadata(self, ds_id: str):
+            return sample_metadata  # original_filename="orders_q3.csv"
+
+        def get_profile(self, ds_id: str):
+            return sample_profile
+
+    mock_intent = {
+        "primary_intent": "trend_analysis",
+        "confidence": 0.95,
+        "metrics": ["revenue"],
+        "dimensions": ["order_date"],
+        "time_references": ["September"],
+        "filters": [],
+        "expected_output_type": "time_series",
+        "relevant_capabilities": ["duckdb_analytics"],
+        "is_ambiguous": False,
+    }
+    mock_plan = {
+        "analytical_operations": ["time_series"],
+        "required_execution_engines": ["duckdb"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "step_1",
+                "description": "Monthly revenue",
+                "operation_type": "time_series",
+                "target_engine": "duckdb",
+                "parameters": {"date_column": "order_date", "metric_column": "revenue", "interval": "monthly"},
+                "depends_on": [],
+                "expected_output": "Series",
+            }
+        ],
+        "expected_outputs": ["Output"],
+        "assumptions": ["Inferred 2026 as single year in dataset"],
+        "warnings": [],
+        "limitations": [],
+    }
+    groq_client = MockGroqClient([mock_intent, mock_plan])
+    planner = InvestigationPlanner(metadata_store=SingleYearStore(), groq_client=groq_client)
+
+    res = await planner.generate_plan("test-dataset-123", "Why did revenue decrease in September?")
+    assert res.plan.requires_clarification is False
+    # Verify categorized assumptions
+    assumptions = res.plan.assumptions
+    assert any(a.category == AssumptionCategory.VERIFIED for a in assumptions)
+    assert any(a.category == AssumptionCategory.UNVERIFIED for a in assumptions)
+    assert any("timezone" in a.statement.lower() for a in assumptions)
+
