@@ -32,6 +32,21 @@ from app.schemas.analytics import (
     StatisticalAnalysisResult,
     AnalyticsResponse,
 )
+from app.schemas.ml import (
+    AnomalyAlgorithm,
+    ClusteringAlgorithm,
+    ScalingMethod,
+    MissingValueStrategy,
+    AnomalyDetectionRequest,
+    ClusteringRequest,
+    PreprocessingSummary,
+    AnomalyRecord,
+    AnomalyDetectionResponse,
+    ClusterSummary,
+    ClusteringEvaluationMetrics,
+    ClusterAssignmentRecord,
+    ClusteringResponse,
+)
 
 __all__ = [
     "HealthResponse",
@@ -64,4 +79,17 @@ __all__ = [
     "DatasetPreviewResponse",
     "StatisticalAnalysisResult",
     "AnalyticsResponse",
+    "AnomalyAlgorithm",
+    "ClusteringAlgorithm",
+    "ScalingMethod",
+    "MissingValueStrategy",
+    "AnomalyDetectionRequest",
+    "ClusteringRequest",
+    "PreprocessingSummary",
+    "AnomalyRecord",
+    "AnomalyDetectionResponse",
+    "ClusterSummary",
+    "ClusteringEvaluationMetrics",
+    "ClusterAssignmentRecord",
+    "ClusteringResponse",
 ]

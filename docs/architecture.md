@@ -94,14 +94,35 @@ graph TD
   8. **Group Comparisons**: Performs comparative descriptive analytics (mean, median, standard deviation, count, min, max) across distinct categorical cohorts.
   9. **Result Formatting (`result_formatter.py`)**: Sanitizes infinities/NaNs, standardizes ISO 8601 timestamps, records execution duration, and constructs typed `AnalyticsResponse` payloads.
 
-### 4.3 Future Analytical Pipeline (Sprints 3–5)
-1. **Machine Learning & Anomaly Detection (Sprint 3)**
-   - Unsupervised outlier scoring (Isolation Forests, Local Outlier Factor).
-   - Dimensionality reduction and clustering (PCA, UMAP, DBSCAN).
-2. **AI Reasoning Boundary (Sprint 4)**
-   - Natural language query -> validated analytical execution plan.
+### 4.3 Machine Learning Engine (Implemented in Sprint 3)
+- **Engine Architecture**: Unsupervised machine learning and statistical outlier detection engine built with Scikit-learn, SciPy, and NumPy.
+- **Execution Pipeline**:
+  1. **Preprocessing Pipeline (`MLPreprocessor`)**:
+     - Automated conservative feature selection: selects continuous numeric features and low-cardinality categoricals ($\le 10$ unique values), while strictly excluding candidate identifiers and timestamps.
+     - Robust missing-value handling: supports row dropping or median/mode imputation.
+     - Infinite-value sanitization: converts non-finite floats to NaN before imputation.
+     - Constant column detection: drops columns with zero empirical variance.
+     - Dimensionality control: prevents one-hot feature explosion with cardinality ceilings (`ML_HIGH_CARDINALITY_THRESHOLD=30`, `ML_MAX_ENCODED_DIMENSIONS=100`).
+     - Feature scaling: `StandardScaler`, `RobustScaler`, `MinMaxScaler`, or unscaled pass-through.
+     - Original row reference preservation: tracks zero-based indices back to source observations.
+  2. **Anomaly Detection Pipeline (`AnomalyDetector`)**:
+     - **Isolation Forest**: Multivariate tree-based isolation scoring (`sklearn.ensemble.IsolationForest`) with normalized anomaly scores.
+     - **Robust Z-Score / MAD Baseline**: Median absolute deviation outlier scoring ($\text{Z} \ge 3.0$), resilient against extreme skew.
+     - **Supporting Indicator Heuristics**: Calculates robust Z-scores on anomalous rows to highlight individual deviating features without asserting causal attribution.
+  3. **Clustering Pipeline (`Clusterer`)**:
+     - **K-Means**: Configurable cluster formation ($2 \le k \le 20$), multiple random initializations, and cluster centers mapped back to original feature scale via inverse-scaling.
+     - **DBSCAN**: Density-based spatial clustering isolating arbitrary-shaped groups and explicitly flagging noise points (`cluster_id = -1`).
+     - **Cluster Profiling**: Computes feature means, medians, population counts, and distinguishing feature characteristics relative to global empirical averages.
+  4. **Cluster Evaluation (`evaluate_clusters`)**:
+     - Mathematical metrics: Silhouette Coefficient, Davies-Bouldin Index, and Calinski-Harabasz Variance Ratio Criterion.
+     - Deterministic representative subsampling for large datasets ($N > 5000$).
+     - Strict edge-case protection: safely disables metrics for single-cluster results, all-noise DBSCAN, or $N < 3$.
+
+### 4.4 Future Analytical Pipeline (Sprints 4–5)
+1. **AI Reasoning Boundary (Sprint 4)**
+   - Natural language query -> validated analytical and ML execution plan.
    - Groq API integration via provider abstraction.
-3. **Investigation & Evidence Synthesis (Sprint 5)**
+2. **Investigation & Evidence Synthesis (Sprint 5)**
    - Evidence verification, automated hypothesis synthesis, and reproducible reports.
 
 ---

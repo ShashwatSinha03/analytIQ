@@ -243,9 +243,58 @@ Execute group-level statistical comparisons:
 curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/analyze \
   -H "Content-Type: application/json" \
   -d '{
-    "statistical_comparisons": [
-      {"group_column": "department", "value_column": "salary"}
-    ]
+    "comparison": {
+      "group_column": "department",
+      "metric_column": "salary"
+    }
+  }' | jq .
+```
+
+### Machine Learning Operations (Sprint 3)
+
+Execute Isolation Forest anomaly detection:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/ml/anomalies \
+  -H "Content-Type: application/json" \
+  -d '{
+    "algorithm": "isolation_forest",
+    "features": ["salary", "performance_score"],
+    "contamination": 0.05,
+    "scaling": "robust",
+    "limit": 20
+  }' | jq .
+```
+
+Execute Robust Z-Score / MAD anomaly detection:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/ml/anomalies \
+  -H "Content-Type: application/json" \
+  -d '{
+    "algorithm": "robust_zscore",
+    "z_score_threshold": 3.0
+  }' | jq .
+```
+
+Discover clusters using K-Means with evaluation metrics:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/ml/clusters \
+  -H "Content-Type: application/json" \
+  -d '{
+    "algorithm": "kmeans",
+    "n_clusters": 3,
+    "scaling": "standard",
+    "compute_evaluation": true
+  }' | jq .
+```
+
+Discover density-based clusters and noise using DBSCAN:
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/ml/clusters \
+  -H "Content-Type: application/json" \
+  -d '{
+    "algorithm": "dbscan",
+    "eps": 0.5,
+    "min_samples": 5
   }' | jq .
 ```
 

@@ -73,6 +73,36 @@ class Settings(BaseSettings):
         description="Worker threads per DuckDB in-memory session",
     )
 
+    # Machine Learning Engine Configuration
+    ML_MAX_ROWS: int = Field(
+        default=50_000,
+        description="Maximum dataset rows allowed for ML operations",
+    )
+    ML_MAX_FEATURES: int = Field(
+        default=50,
+        description="Maximum features allowed in ML feature selection",
+    )
+    ML_MAX_ENCODED_DIMENSIONS: int = Field(
+        default=100,
+        description="Maximum one-hot encoded feature dimensions permitted",
+    )
+    ML_MAX_CLUSTERS: int = Field(
+        default=20,
+        description="Maximum cluster count permitted for K-Means",
+    )
+    ML_MAX_ISOLATION_ESTIMATORS: int = Field(
+        default=500,
+        description="Maximum estimators for Isolation Forest",
+    )
+    ML_EVALUATION_MAX_SAMPLES: int = Field(
+        default=5_000,
+        description="Maximum sample size used for clustering evaluation metric calculation",
+    )
+    ML_HIGH_CARDINALITY_THRESHOLD: int = Field(
+        default=30,
+        description="Maximum distinct values allowed for one-hot encoding a categorical column",
+    )
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: object) -> List[str]:

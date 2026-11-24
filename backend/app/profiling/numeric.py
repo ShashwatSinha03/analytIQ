@@ -27,6 +27,7 @@ def calculate_numeric_summary(series: pd.Series) -> Optional[NumericSummary]:
     """
     # Drop nulls and non-finite values
     valid_nums = pd.to_numeric(series, errors="coerce").dropna()
+    valid_nums = valid_nums[np.isfinite(valid_nums)]
 
     if len(valid_nums) == 0:
         return None

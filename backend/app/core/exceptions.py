@@ -114,6 +114,28 @@ class QueryTimeoutException(AnalytIQException):
         self.timeout_seconds = timeout_seconds
 
 
+class MLValidationException(AnalytIQException):
+    """Raised when an ML request fails feature, parameter, or data suitability validation."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="ML_VALIDATION_ERROR",
+        )
+
+
+class MLExecutionException(AnalytIQException):
+    """Raised when an ML model fitting or prediction fails during execution."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            code="ML_EXECUTION_ERROR",
+        )
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

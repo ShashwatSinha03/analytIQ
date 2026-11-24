@@ -1,7 +1,7 @@
 """API v1 root router aggregating all v1 sub-routers."""
 
 from fastapi import APIRouter
-from app.api.v1.endpoints import analytics, datasets, health
+from app.api.v1.endpoints import analytics, datasets, health, ml
 
 api_router = APIRouter()
 
@@ -13,3 +13,6 @@ api_router.include_router(datasets.router)
 
 # Mount analytics endpoints -> /api/v1/datasets/{dataset_id}/...
 api_router.include_router(analytics.router)
+
+# Mount ML endpoints -> /api/v1/datasets/{dataset_id}/ml/...
+api_router.include_router(ml.router)

@@ -165,3 +165,43 @@
     - `row_number`: Strictly unique sequential integer ranking (1, 2, 3), ensuring rigid group row counts.
   - The rank column can be included in or excluded from the final projection via `* EXCLUDE ("rank")`.
 - **Trade-off**: Slightly more complex SQL generation, but fully contained within the existing `QueryPlanner` and `QueryBuilder` pipeline without requiring post-processing in Python memory.
+
+---
+
+## 14. ML Preprocessing & Feature Hygiene Strategy (Sprint 3)
+
+- **Decision**: Centralize all data preparation inside `MLPreprocessor`, preventing feature explosion, identifier leakage, and silent row discarding.
+- **Context**: Unsupervised ML models (Isolation Forest, K-Means, DBSCAN) are fragile when exposed to candidate identifiers, extreme non-finite values, zero-variance columns, or hundreds of one-hot encoded dummy variables.
+- **Rationale**:
+  - Automatic feature selection strictly rejects candidate identifiers and high-cardinality categoricals (> 30 unique categories) to eliminate noise and prevent geometric distortion.
+  - Rows are not silently deleted: both `initial_rows`, `processed_rows`, and `dropped_rows` are tracked and reported in `PreprocessingSummary`.
+  - Non-finite numbers ($\pm\infty$) are mapped to NaN and imputed using median or mean according to the configured `MissingValueStrategy`.
+  - One-hot encoding is capped at `ML_MAX_ENCODED_DIMENSIONS = 100` to prevent memory exhaustion on categorical features.
+  - Original row indices (`_analytiq_orig_idx`) are preserved through all transformations, ensuring ML anomalies and cluster labels map directly back to source dataset records.
+- **Trade-off**: Drops high-cardinality text columns rather than applying embedding or hashing vectorization, but maintains deterministic explainability and memory safety.
+
+---
+
+## 15. Dual-Model Anomaly Detection & Non-Causal Attribution Policy (Sprint 3)
+
+- **Decision**: Provide both tree-based multivariate isolation (Isolation Forest) and univariate robust statistical dispersion (Median Absolute Deviation / Robust Z-Score), with strict non-causal explanation semantics.
+- **Context**: Users need both multivariate anomaly detection (subtle combination of normal-looking feature values that together are abnormal) and direct univariate thresholding, while avoiding the trap of confusing statistical outlier status with fraud or errors.
+- **Rationale**:
+  - `IsolationForest` predicts tree isolation depth, providing robust multivariate outlier scores.
+  - `Robust Z-Score` uses median and MAD ($0.6745 \times |x - \text{median}| / \text{MAD}$), which are resistant to extreme outliers that distort mean/std.
+  - Feature explanation heuristic: for flagged anomalies, robust Z-scores are computed for individual features to highlight which dimensions contributed highest deviation, explicitly documented as "supporting indicators, not model attribution".
+  - System warnings explicitly clarify that flagged anomalies are unusual observations relative to empirical distributions, not verified errors.
+- **Trade-off**: Isolation Forest scores are non-linear; the robust Z-score heuristic provides intuitive feature indicators but is not an exact Shapley value decomposition.
+
+---
+
+## 16. Clustering Algorithms & Bounded Metric Evaluation (Sprint 3)
+
+- **Decision**: Support K-Means (centroid-based) and DBSCAN (density-based), paired with Silhouette, Davies-Bouldin, and Calinski-Harabasz metrics calculated over bounded subsamples.
+- **Context**: Different datasets require different geometric clustering models (convex vs non-convex/noise-tolerant), and evaluating clustering quality can scale quadratically ($O(N^2)$ for Silhouette).
+- **Rationale**:
+  - K-Means cluster centers are inverse-transformed back to the original feature scale using the fitted scaler, providing interpretable centroid values in original units.
+  - DBSCAN isolates noise points into cluster `-1`, preventing outliers from polluting cluster centroids.
+  - Evaluation metric safety: mathematical prerequisites are strictly checked. If $k < 2$, all points are noise, or $N < 3$, metrics are marked unavailable with explanatory notes rather than throwing exceptions or returning NaN.
+  - Subsampling: datasets exceeding `ML_EVALUATION_MAX_SAMPLES = 5000` are evaluated using a deterministic representative sample ($RNG=42$), keeping response latency sub-second.
+- **Trade-off**: DBSCAN requires parameter tuning (`eps` and `min_samples`); the API provides clear guidance that scaling and eps significantly alter density boundaries.
