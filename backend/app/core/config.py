@@ -137,6 +137,20 @@ class Settings(BaseSettings):
         description="Maximum columns included in the dataset context prompt",
     )
 
+    # Investigation & Autonomous Verification Configuration (Sprint 5)
+    INVESTIGATION_STORAGE_DIR: str = Field(
+        default="data/investigations",
+        description="Controlled local directory for persisted investigation records and reports",
+    )
+    MAX_INVESTIGATION_STEPS: int = Field(
+        default=10,
+        description="Maximum execution steps allowed per investigation",
+    )
+    MAX_INVESTIGATION_DURATION_SECONDS: float = Field(
+        default=120.0,
+        description="Maximum execution duration in seconds for an investigation",
+    )
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: object) -> List[str]:

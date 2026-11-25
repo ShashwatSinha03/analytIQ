@@ -318,6 +318,32 @@ curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/plan \
   }' | jq .
 ```
 
+### Autonomous Investigation & Verification (Sprint 5)
+
+Launch an autonomous data investigation from a natural language question (or existing plan):
+```bash
+curl -X POST http://localhost:8000/api/v1/datasets/<DATASET_ID>/investigations \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "Why did revenue decrease in September?"
+  }' | jq .
+```
+
+Get investigation status, execution telemetry, and verified findings:
+```bash
+curl -s http://localhost:8000/api/v1/investigations/<INVESTIGATION_ID> | jq .
+```
+
+Retrieve the structured investigation report and evidence citations:
+```bash
+curl -s http://localhost:8000/api/v1/investigations/<INVESTIGATION_ID>/report | jq .
+```
+
+List all investigations conducted on a dataset:
+```bash
+curl -s http://localhost:8000/api/v1/datasets/<DATASET_ID>/investigations | jq .
+```
+
 ---
 
 ## 6. Architecture & Development Guidelines

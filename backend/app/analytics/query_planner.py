@@ -179,9 +179,9 @@ class QueryPlanner:
                     f"Time dimension requires a date or datetime column, "
                     f"but column '{td.column}' has inferred type '{col_info.inferred_type}'."
                 )
-            if td.alias:
-                cls._validate_identifier_safety(td.alias)
-                alias_names.add(td.alias)
+            alias = td.alias or f"{td.column}_{td.interval.value}"
+            cls._validate_identifier_safety(alias)
+            alias_names.add(alias)
 
         # 6. Validate Correlation
         if request.correlation:

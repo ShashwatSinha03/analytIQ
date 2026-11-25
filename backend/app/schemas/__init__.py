@@ -63,6 +63,21 @@ from app.schemas.planning import (
     PlanningRequest,
     PlanningResponse,
 )
+from app.schemas.investigation import (
+    InvestigationStatus,
+    StepExecutionStatus,
+    FindingCategory,
+    VerificationStatus,
+    StepExecutionRecord,
+    EvidenceRecord,
+    FindingRecord,
+    InvestigationReport,
+    InvestigationRecord,
+    CreateInvestigationRequest,
+    InvestigationSummaryResponse,
+    InvestigationDetailResponse,
+    InvestigationReportResponse,
+)
 
 __all__ = [
     "HealthResponse",
@@ -122,4 +137,17 @@ __all__ = [
     "LLMMetadata",
     "PlanningRequest",
     "PlanningResponse",
+    "InvestigationStatus",
+    "StepExecutionStatus",
+    "FindingCategory",
+    "VerificationStatus",
+    "StepExecutionRecord",
+    "EvidenceRecord",
+    "FindingRecord",
+    "InvestigationReport",
+    "InvestigationRecord",
+    "CreateInvestigationRequest",
+    "InvestigationSummaryResponse",
+    "InvestigationDetailResponse",
+    "InvestigationReportResponse",
 ]

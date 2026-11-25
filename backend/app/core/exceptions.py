@@ -215,6 +215,39 @@ class PlanValidationException(AnalytIQException):
         )
 
 
+class InvestigationNotFoundException(AnalytIQException):
+    """Raised when an investigation record is not found in the storage store."""
+
+    def __init__(self, investigation_id: str):
+        super().__init__(
+            message=f"Investigation with ID '{investigation_id}' was not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="INVESTIGATION_NOT_FOUND",
+        )
+
+
+class InvestigationValidationException(AnalytIQException):
+    """Raised when an investigation request or plan fails validation."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVESTIGATION_VALIDATION_ERROR",
+        )
+
+
+class InvestigationExecutionException(AnalytIQException):
+    """Raised when an error occurs during investigation execution."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            status_code=getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422),
+            code="INVESTIGATION_EXECUTION_ERROR",
+        )
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

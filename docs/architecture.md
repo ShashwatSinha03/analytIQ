@@ -146,10 +146,52 @@ graph TD
   7. **Planning API (`POST /api/v1/datasets/{dataset_id}/plan`)**:
      - Generates structured, validated `InvestigationPlan` with `execution_status: "not_executed"`. Never triggers autonomous execution.
 
-### 4.5 Future Analytical Pipeline (Sprint 5)
-1. **Investigation & Evidence Synthesis (Sprint 5)**
-   - Controlled multi-step execution orchestration of validated investigation plans.
-   - Evidence verification, automated hypothesis synthesis, and reproducible analytical reports.
+### 4.5 Autonomous Investigation & Verification Engine (Implemented in Sprint 5)
+- **Engine Architecture**: Controlled multi-step execution orchestration, deterministic evidence collection, mathematical/causal verification, and structured report synthesis.
+- **Components & Execution Flow**:
+  1. **Investigation Lifecycle Coordinator (`InvestigationOrchestrator`)**:
+     - State machine: `pending` -> `planning` -> `validating` -> `running` -> `completed` / `partially_completed` / `failed` / `cancelled`.
+     - Plan input flexibility: Accepts user-provided pre-validated `InvestigationPlan` or automatically triggers `InvestigationPlanner`.
+     - Pre-execution validation: Re-validates plan DAG structure and schemas against physical dataset metadata (`PlanValidator`).
+  2. **Dependency Resolution & DAG Scheduling (`DependencyResolver`)**:
+     - Builds execution graph from `step.depends_on` relationships.
+     - Detects circular dependencies (`CycleDetectedException`) and verifies step existence.
+     - Topologically sorts steps into linear, deterministic execution batches.
+     - Runtime failure isolation: If a prerequisite step fails, dependent downstream steps are marked `skipped`, allowing independent branches to continue and producing a `partially_completed` outcome.
+  3. **Execution Context Manager (`ExecutionContextManager`)**:
+     - Manages bounded intermediate context propagation between steps.
+     - Summarizes prior step results (sample size, column names, metric aggregates, outliers) rather than storing full uncompressed table rows in memory.
+  4. **Step Execution Dispatcher (`StepExecutor`)**:
+     - Execution boundary parameter validation: Validates step parameters against strict Pydantic schemas (`OPERATION_PARAMETER_SCHEMAS`) with `extra="forbid"`.
+     - Engine dispatching: Routes deterministic analytical operations (`aggregate`, `filter`, `time_series`, `compare`, `correlate`, `rank`) to `AnalyticsEngine` (DuckDB/SciPy), and unsupervised learning operations (`detect_anomalies`, `cluster`) to `MLEngine` (scikit-learn).
+     - Execution telemetry: Captures start/completion ISO timestamps, elapsed duration in milliseconds, status, and error stack trace sanitization.
+  5. **Evidence Collector (`EvidenceCollector`)**:
+     - Extracts structured `EvidenceRecord`s directly from engine responses (`AnalyticsResponse`, `AnomalyDetectionResponse`, `ClusteringResponse`).
+     - Bounds result rows (`MAX_EVIDENCE_ROWS=50`) to prevent memory exhaustion.
+     - Preserves full provenance: records dataset ID, originating step ID, execution engine, referenced columns, sample sizes, and calculation formulas.
+  6. **Deterministic Finding Generator (`FindingGenerator`)**:
+     - Computes verifiable domain findings based strictly on mathematical formulas:
+       - Time-series: Percentage trajectory change ($\frac{v_{end} - v_{start}}{v_{start}} \times 100$) and period extremum points.
+       - Statistical comparisons: Cohort percentage differences ($\frac{\mu_A - \mu_B}{\mu_B} \times 100$) and $t$-test / Mann-Whitney $U$ significance.
+       - Correlation: Direction, magnitude, and $p$-value with explicit non-causal warnings.
+       - Outlier detection: Flagged anomaly counts, empirical contamination rates, and feature deviation indicators.
+       - Clustering: Discovered partition counts, noise observations, and Silhouette separation scores.
+  7. **Independent Finding Verifier (`FindingVerifier`)**:
+     - Verification boundary: Validates mathematical correctness by independently recalculating cited metrics from supporting evidence records.
+     - Tolerance threshold: Matches cited percentages within $\pm 0.01\%$.
+     - Non-causal enforcement: Downgrades causal phrasing ("caused", "drove", "led to") in correlation or unsupervised clustering findings from `verified` to `partially_verified` with appended scientific caveats.
+     - Missing evidence detection: Flags findings lacking supporting evidence IDs as `unverified`.
+  8. **Structured Report Builder (`ReportBuilder`)**:
+     - Deterministic-first synthesis: Constructs markdown reports, key findings, and answered/unanswered question lists from verified findings and step execution records.
+     - LLM narrative enhancement: When Groq API is available and enabled, generates an executive narrative summary grounded strictly in verified findings.
+     - Guaranteed offline fallback: If LLM is unreachable, disabled, or unconfigured, falls back gracefully to a deterministic templated executive summary with zero degradation of evidence or numbers.
+  9. **Investigation Persistence (`LocalInvestigationStore`)**:
+     - Persists investigation records and reports atomically to JSON storage (`data/investigations/<id>.json`).
+     - Supports full lifecycle retrieval and listing across server restarts.
+
+### 4.6 Future Analytical Pipeline (Sprint 6)
+1. **Interactive Frontend Workspace (Sprint 6)**
+   - Investigation timeline, interactive DAG visualization, and streaming execution updates.
 
 ---
 

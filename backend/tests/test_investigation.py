@@ -1,0 +1,680 @@
+"""Comprehensive unit and API tests for Sprint 5: Autonomous Investigation & Verification."""
+
+import io
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi import status
+from fastapi.testclient import TestClient
+
+from app.core.exceptions import (
+    InvestigationNotFoundException,
+    InvestigationValidationException,
+)
+from app.investigation.context_manager import ExecutionContextManager
+from app.investigation.dependency_resolver import DependencyResolver
+from app.investigation.evidence_collector import EvidenceCollector
+from app.investigation.executor import StepExecutor
+from app.investigation.finding_generator import FindingGenerator
+from app.investigation.finding_verifier import FindingVerifier
+from app.investigation.orchestrator import InvestigationOrchestrator
+from app.investigation.report_builder import ReportBuilder
+from app.investigation.storage import LocalInvestigationStore
+from app.llm.client import GroqClient, LLMResult
+from app.schemas.dataset import DatasetMetadata
+from app.schemas.investigation import (
+    EvidenceRecord,
+    FindingCategory,
+    FindingRecord,
+    InvestigationRecord,
+    InvestigationStatus,
+    StepExecutionRecord,
+    StepExecutionStatus,
+    VerificationStatus,
+)
+from app.schemas.planning import (
+    AssumptionCategory,
+    ExecutionEngine,
+    IntentCategory,
+    InvestigationPlan,
+    LLMMetadata,
+    PlanAssumption,
+    PlanOperationType,
+    PlanStep,
+    SemanticColumnMapping,
+)
+from app.schemas.profiling import ColumnProfile, NumericSummary
+
+
+class MockGroqClient(GroqClient):
+    """Mock GroqClient returning predetermined responses or raising exceptions."""
+
+    def __init__(self, responses: Optional[List[Any]] = None):
+        super().__init__()
+        self.responses = responses or []
+        self.call_history: List[Dict[str, Any]] = []
+
+    async def generate(
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float = 0.0,
+        response_format: Optional[Dict[str, str]] = None,
+    ) -> LLMResult:
+        self.call_history.append({"messages": messages, "temperature": temperature})
+        if not self.responses:
+            raise RuntimeError("MockGroqClient ran out of queued responses.")
+
+        next_resp = self.responses.pop(0)
+        if isinstance(next_resp, Exception):
+            raise next_resp
+
+        if isinstance(next_resp, str):
+            clean = self._clean_json_markdown(next_resp)
+            parsed = json.loads(clean) if response_format else None
+            return LLMResult(
+                content=next_resp,
+                metadata=LLMMetadata(model="mock-groq", prompt_tokens=100, completion_tokens=50, total_tokens=150, latency_seconds=0.1),
+                parsed_json=parsed,
+            )
+
+        if isinstance(next_resp, dict):
+            content = json.dumps(next_resp)
+            return LLMResult(
+                content=content,
+                metadata=LLMMetadata(model="mock-groq", prompt_tokens=100, completion_tokens=50, total_tokens=150, latency_seconds=0.1),
+                parsed_json=next_resp,
+            )
+
+        raise TypeError(f"Unsupported mock response: {type(next_resp)}")
+
+
+@pytest.fixture
+def sample_dataset(client: TestClient) -> str:
+    """Upload a sales dataset with date, revenue, cost, category, and region."""
+    csv_content = (
+        "order_id,order_date,revenue,cost,category,region\n"
+        "1,2026-08-01,100,50,Electronics,North\n"
+        "2,2026-08-15,150,70,Electronics,North\n"
+        "3,2026-09-01,80,40,Electronics,North\n"
+        "4,2026-09-15,120,60,Apparel,South\n"
+        "5,2026-09-20,10,5,Apparel,South\n"
+        "6,2026-09-25,95,45,Home,West\n"
+    )
+    res = client.post(
+        "/api/v1/datasets/upload",
+        files={"file": ("sales_q3.csv", csv_content.encode("utf-8"), "text/csv")},
+    )
+    assert res.status_code == status.HTTP_201_CREATED
+    return res.json()["metadata"]["dataset_id"]
+
+
+# ==============================================================================
+# 1. Dependency Resolution & Topological Ordering Tests
+# ==============================================================================
+
+def test_dependency_resolver_topological_sort():
+    steps = [
+        PlanStep(
+            step_number=1,
+            step_id="step_3",
+            description="Third step",
+            operation_type=PlanOperationType.COMPARE,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"metric_column": "revenue", "group_column": "category"},
+            depends_on=["step_1"],
+            expected_output="Out3",
+        ),
+        PlanStep(
+            step_number=2,
+            step_id="step_1",
+            description="First step",
+            operation_type=PlanOperationType.TIME_SERIES,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"date_column": "order_date", "metric_column": "revenue", "interval": "monthly"},
+            depends_on=[],
+            expected_output="Out1",
+        ),
+        PlanStep(
+            step_number=3,
+            step_id="step_2",
+            description="Second step",
+            operation_type=PlanOperationType.FILTER,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"column": "category", "operator": "equals", "value": "Electronics"},
+            depends_on=["step_1"],
+            expected_output="Out2",
+        ),
+    ]
+
+    ordered = DependencyResolver.resolve_execution_order(steps)
+    ordered_ids = [s.step_id for s in ordered]
+    assert ordered_ids[0] == "step_1"
+    assert "step_2" in ordered_ids[1:]
+    assert "step_3" in ordered_ids[1:]
+
+
+def test_dependency_resolver_rejects_circular_dependency():
+    steps = [
+        PlanStep(
+            step_number=1,
+            step_id="step_1",
+            description="Step 1",
+            operation_type=PlanOperationType.AGGREGATE,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"function": "sum", "column": "revenue"},
+            depends_on=["step_2"],
+            expected_output="Out",
+        ),
+        PlanStep(
+            step_number=2,
+            step_id="step_2",
+            description="Step 2",
+            operation_type=PlanOperationType.AGGREGATE,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"function": "sum", "column": "revenue"},
+            depends_on=["step_1"],
+            expected_output="Out",
+        ),
+    ]
+
+    with pytest.raises(InvestigationValidationException) as exc_info:
+        DependencyResolver.resolve_execution_order(steps)
+    assert "Circular dependency" in str(exc_info.value)
+
+
+def test_dependency_resolver_rejects_missing_dependency():
+    steps = [
+        PlanStep(
+            step_number=1,
+            step_id="step_1",
+            description="Step 1",
+            operation_type=PlanOperationType.AGGREGATE,
+            target_engine=ExecutionEngine.DUCKDB,
+            parameters={"function": "sum", "column": "revenue"},
+            depends_on=["nonexistent_step"],
+            expected_output="Out",
+        )
+    ]
+
+    with pytest.raises(InvestigationValidationException) as exc_info:
+        DependencyResolver.resolve_execution_order(steps)
+    assert "nonexistent step" in str(exc_info.value)
+
+
+# ==============================================================================
+# 2. Evidence Collector & Finding Generation Tests
+# ==============================================================================
+
+def test_evidence_collector_bounds_result_size():
+    ev = EvidenceRecord(
+        evidence_id="ev_1",
+        investigation_id="inv_1",
+        step_id="step_1",
+        operation_type="time_series",
+        source_dataset_id="ds_1",
+        referenced_columns=["revenue", "order_date"],
+        applied_filters=[],
+        aggregations_and_groupings={},
+        result_summary={
+            "time_series_points": [
+                {"period": "2026-08", "value": 250.0},
+                {"period": "2026-09", "value": 205.0},
+            ]
+        },
+        sample_size=6,
+        execution_timestamp="2026-09-01T12:00:00Z",
+        execution_duration_ms=15.2,
+        warnings=[],
+        result_provenance="duckdb_analytics",
+    )
+
+    findings = FindingGenerator.generate_findings([ev])
+    assert len(findings) == 1
+    f = findings[0]
+    assert f.category == FindingCategory.DIRECT_OBSERVATION
+    assert "decreased by 18.0%" in f.title.lower()
+    assert f.supporting_evidence_ids == ["ev_1"]
+
+
+def test_finding_generator_correlation_non_causal_limitation():
+    ev = EvidenceRecord(
+        evidence_id="ev_corr",
+        investigation_id="inv_1",
+        step_id="step_corr",
+        operation_type="correlate",
+        source_dataset_id="ds_1",
+        referenced_columns=["revenue", "cost"],
+        applied_filters=[],
+        aggregations_and_groupings={},
+        result_summary={"statistics": {"coefficient": 0.88, "p_value": 0.002, "method": "pearson"}},
+        sample_size=100,
+        execution_timestamp="2026-09-01T12:00:00Z",
+        execution_duration_ms=5.0,
+        warnings=[],
+        result_provenance="scipy_correlation",
+    )
+
+    findings = FindingGenerator.generate_findings([ev])
+    assert len(findings) == 1
+    f = findings[0]
+    assert f.category == FindingCategory.STATISTICAL_RELATIONSHIP
+    assert "strong positive correlation" in f.title.lower()
+    assert any("does not imply causation" in lim.lower() for lim in f.limitations)
+
+
+# ==============================================================================
+# 3. Finding Verifier Tests
+# ==============================================================================
+
+def test_finding_verifier_accepts_valid_finding():
+    ev = EvidenceRecord(
+        evidence_id="ev_1",
+        investigation_id="inv_1",
+        step_id="step_1",
+        operation_type="time_series",
+        source_dataset_id="ds_1",
+        referenced_columns=["revenue"],
+        applied_filters=[],
+        aggregations_and_groupings={},
+        result_summary={
+            "time_series_points": [
+                {"period": "2026-08", "value": 100.0},
+                {"period": "2026-09", "value": 80.0},
+            ]
+        },
+        sample_size=10,
+        execution_timestamp="2026-09-01T12:00:00Z",
+        execution_duration_ms=10.0,
+        warnings=[],
+        result_provenance="duckdb_analytics",
+    )
+
+    finding = FindingRecord(
+        finding_id="f_1",
+        title="Metric decreased by 20.0% in 2026-09",
+        description="Value decreased from 100.0 to 80.0 representing 20.0% change.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev_1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    verified = FindingVerifier.verify_findings([finding], [ev], "inv_1")
+    assert len(verified) == 1
+    assert verified[0].verification_status == VerificationStatus.VERIFIED
+
+
+def test_finding_verifier_rejects_incorrect_percentage():
+    ev = EvidenceRecord(
+        evidence_id="ev_1",
+        investigation_id="inv_1",
+        step_id="step_1",
+        operation_type="time_series",
+        source_dataset_id="ds_1",
+        referenced_columns=["revenue"],
+        applied_filters=[],
+        aggregations_and_groupings={},
+        result_summary={
+            "time_series_points": [
+                {"period": "2026-08", "value": 100.0},
+                {"period": "2026-09", "value": 80.0},
+            ]
+        },
+        sample_size=10,
+        execution_timestamp="2026-09-01T12:00:00Z",
+        execution_duration_ms=10.0,
+        warnings=[],
+        result_provenance="duckdb_analytics",
+    )
+
+    # Claim says 50% when actual is 20%
+    finding = FindingRecord(
+        finding_id="f_bad",
+        title="Metric decreased by 50.0% in 2026-09",
+        description="Value dropped by 50.0%.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev_1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    verified = FindingVerifier.verify_findings([finding], [ev], "inv_1")
+    assert len(verified) == 1
+    assert verified[0].verification_status == VerificationStatus.REJECTED
+    assert "does not match mathematical evidence" in verified[0].verification_notes
+
+
+def test_finding_verifier_downgrades_causal_overstatement():
+    ev = EvidenceRecord(
+        evidence_id="ev_corr",
+        investigation_id="inv_1",
+        step_id="step_1",
+        operation_type="correlate",
+        source_dataset_id="ds_1",
+        referenced_columns=["revenue", "cost"],
+        applied_filters=[],
+        aggregations_and_groupings={},
+        result_summary={"statistics": {"coefficient": 0.9, "p_value": 0.001}},
+        sample_size=50,
+        execution_timestamp="2026-09-01T12:00:00Z",
+        execution_duration_ms=5.0,
+        warnings=[],
+        result_provenance="scipy_correlation",
+    )
+
+    # Finding overstates with causal language "cost caused revenue to decline"
+    finding = FindingRecord(
+        finding_id="f_causal",
+        title="Higher cost caused revenue to increase",
+        description="Cost drives revenue growth strongly.",
+        category=FindingCategory.STATISTICAL_RELATIONSHIP,
+        supporting_evidence_ids=["ev_corr"],
+        relevant_metrics=["revenue", "cost"],
+        confidence_score=0.9,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    verified = FindingVerifier.verify_findings([finding], [ev], "inv_1")
+    assert verified[0].verification_status == VerificationStatus.PARTIALLY_VERIFIED
+    assert "Causal language detected" in verified[0].verification_notes
+    assert any("downgraded" in lim.lower() for lim in verified[0].limitations)
+
+
+def test_finding_verifier_rejects_missing_evidence():
+    finding = FindingRecord(
+        finding_id="f_orphan",
+        title="Orphan claim",
+        description="Claim referencing nonexistent evidence",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev_nonexistent"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    verified = FindingVerifier.verify_findings([finding], [], "inv_1")
+    assert verified[0].verification_status == VerificationStatus.REJECTED
+    assert "does not exist" in verified[0].verification_notes
+
+
+# ==============================================================================
+# 4. Storage & Persistence Tests
+# ==============================================================================
+
+def test_local_investigation_store_persistence(tmp_path: Path):
+    store = LocalInvestigationStore(base_dir=tmp_path / "inv_storage")
+
+    plan = InvestigationPlan(
+        plan_id="p1",
+        dataset_id="ds1",
+        original_question="Why did revenue drop?",
+        intent=IntentCategory.TREND_ANALYSIS,
+        confidence=0.9,
+        steps=[],
+    )
+
+    record = InvestigationRecord(
+        investigation_id="inv_test_123",
+        dataset_id="ds1",
+        question="Why did revenue drop?",
+        status=InvestigationStatus.COMPLETED,
+        created_at="2026-09-01T12:00:00Z",
+        completed_at="2026-09-01T12:01:00Z",
+        plan=plan,
+    )
+
+    store.save(record)
+    assert store.exists("inv_test_123") is True
+
+    loaded = store.get("inv_test_123")
+    assert loaded is not None
+    assert loaded.investigation_id == "inv_test_123"
+    assert loaded.status == InvestigationStatus.COMPLETED
+    assert loaded.question == "Why did revenue drop?"
+
+    by_dataset = store.list_by_dataset("ds1")
+    assert len(by_dataset) == 1
+    assert by_dataset[0].investigation_id == "inv_test_123"
+
+    assert store.delete("inv_test_123") is True
+    assert store.exists("inv_test_123") is False
+
+
+# ==============================================================================
+# 5. End-to-End Autonomous Investigation Execution & API Tests
+# ==============================================================================
+
+def test_investigation_api_end_to_end_success(client: TestClient, sample_dataset: str):
+    # Provide an explicit validated plan to test deterministic end-to-end execution
+    plan = {
+        "plan_id": "test_plan_e2e",
+        "dataset_id": sample_dataset,
+        "original_question": "Why did revenue decrease in September?",
+        "intent": "trend_analysis",
+        "confidence": 0.95,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+            {"user_term": "cost", "mapped_column": "cost", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["cost"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "order_date", "mapped_column": "order_date", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["order_date"]},
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": ["time_series", "compare", "detect_anomalies"],
+        "required_execution_engines": ["duckdb", "scikit-learn"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "step_1",
+                "description": "Calculate monthly revenue time-series",
+                "operation_type": "time_series",
+                "target_engine": "duckdb",
+                "parameters": {"date_column": "order_date", "metric_column": "revenue", "interval": "monthly"},
+                "depends_on": [],
+                "expected_output": "Monthly aggregate values",
+            },
+            {
+                "step_number": 2,
+                "step_id": "step_2",
+                "description": "Compare revenue across categories",
+                "operation_type": "compare",
+                "target_engine": "duckdb",
+                "parameters": {"metric_column": "revenue", "group_column": "category"},
+                "depends_on": ["step_1"],
+                "expected_output": "Category comparison statistics",
+            },
+            {
+                "step_number": 3,
+                "step_id": "step_3",
+                "description": "Detect anomalies in revenue and cost",
+                "operation_type": "detect_anomalies",
+                "target_engine": "scikit-learn",
+                "parameters": {"algorithm": "isolation_forest", "features": ["revenue", "cost"]},
+                "depends_on": ["step_2"],
+                "expected_output": "Anomaly records",
+            },
+        ],
+        "expected_outputs": ["Monthly trend", "Category breakdown", "Anomalies"],
+        "assumptions": [
+            {"statement": "Order dates recorded accurately", "category": "verified", "evidence": "Dataset profile"}
+        ],
+        "warnings": [],
+        "limitations": [],
+    }
+
+    res = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Why did revenue decrease in September?", "plan": plan},
+    )
+    assert res.status_code == status.HTTP_201_CREATED
+    data = res.json()["investigation"]
+
+    inv_id = data["investigation_id"]
+    assert data["status"] == "completed"
+    assert len(data["step_records"]) == 3
+    assert all(s["status"] == "completed" for s in data["step_records"])
+    assert len(data["evidence"]) >= 3
+    assert len(data["findings"]) >= 1
+    assert data["report"] is not None
+
+    # Retrieve investigation by ID
+    get_res = client.get(f"/api/v1/investigations/{inv_id}")
+    assert get_res.status_code == status.HTTP_200_OK
+    assert get_res.json()["investigation"]["investigation_id"] == inv_id
+
+    # Retrieve report
+    rep_res = client.get(f"/api/v1/investigations/{inv_id}/report")
+    assert rep_res.status_code == status.HTTP_200_OK
+    report = rep_res.json()["report"]
+    assert report["investigation_id"] == inv_id
+    assert "revenue" in report["executive_summary"].lower() or "investigation" in report["executive_summary"].lower()
+    assert len(report["key_findings"]) >= 1
+
+    # List dataset investigations
+    list_res = client.get(f"/api/v1/datasets/{sample_dataset}/investigations")
+    assert list_res.status_code == status.HTTP_200_OK
+    assert len(list_res.json()) >= 1
+    assert list_res.json()[0]["investigation_id"] == inv_id
+
+
+def test_investigation_partial_completion_on_step_failure(client: TestClient, sample_dataset: str):
+    # Step 1 succeeds, Step 2 fails with bad column, Step 3 (dependent on 2) is skipped
+    plan = {
+        "plan_id": "test_plan_partial",
+        "dataset_id": sample_dataset,
+        "original_question": "Investigate partial failure",
+        "intent": "aggregation",
+        "confidence": 0.9,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": ["aggregate"],
+        "required_execution_engines": ["duckdb"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "step_1",
+                "description": "Valid aggregate",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "sum", "column": "revenue", "group_by": ["category"]},
+                "depends_on": [],
+                "expected_output": "Out1",
+            },
+            {
+                "step_number": 2,
+                "step_id": "step_2",
+                "description": "Filter with between on single value to trigger execution failure",
+                "operation_type": "filter",
+                "target_engine": "duckdb",
+                # 'between' with invalid value type at execution/planning time triggers QueryValidationException
+                "parameters": {"column": "revenue", "operator": "between", "value": "not_a_range"},
+                "depends_on": [],
+                "expected_output": "Out2",
+            },
+            {
+                "step_number": 3,
+                "step_id": "step_3",
+                "description": "Dependent on failed step 2",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "count"},
+                "depends_on": ["step_2"],
+                "expected_output": "Out3",
+            },
+        ],
+        "expected_outputs": [],
+        "assumptions": [],
+        "warnings": [],
+        "limitations": [],
+    }
+
+    res = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Investigate partial failure", "plan": plan},
+    )
+    assert res.status_code == status.HTTP_201_CREATED
+    data = res.json()["investigation"]
+
+    assert data["status"] == "partially_completed"
+    step_records = {s["step_id"]: s for s in data["step_records"]}
+    assert step_records["step_1"]["status"] == "completed"
+    assert step_records["step_2"]["status"] == "failed"
+    assert step_records["step_3"]["status"] == "skipped"
+
+    # Report is still produced
+    assert data["report"] is not None
+    assert any("step_2" in u or "step_3" in u for u in data["report"]["unanswered_questions"])
+
+
+def test_investigation_not_found_returns_404(client: TestClient):
+    res = client.get("/api/v1/investigations/00000000-0000-0000-0000-000000000000")
+    assert res.status_code == status.HTTP_404_NOT_FOUND
+    assert res.json()["error"]["code"] == "INVESTIGATION_NOT_FOUND"
+
+
+def test_investigation_report_fallback_when_llm_unavailable():
+    # Test that ReportBuilder produces a complete report even without GroqClient
+    builder = ReportBuilder(groq_client=None)
+
+    meta = DatasetMetadata(
+        dataset_id="ds_1",
+        original_filename="sales.csv",
+        file_format="csv",
+        file_size_bytes=100,
+        upload_timestamp="2026-09-01T00:00:00Z",
+        row_count=10,
+        column_count=2,
+    )
+    plan = InvestigationPlan(
+        plan_id="p1",
+        dataset_id="ds_1",
+        original_question="Why did sales drop?",
+        intent=IntentCategory.TREND_ANALYSIS,
+        confidence=0.9,
+        steps=[],
+    )
+    finding = FindingRecord(
+        finding_id="f1",
+        title="Revenue decreased by 15%",
+        description="Value decreased from 100 to 85.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    import asyncio
+    report = asyncio.run(
+        builder.build_report(
+            investigation_id="inv_fallback",
+            dataset_metadata=meta,
+            question="Why did sales drop?",
+            plan=plan,
+            step_records=[],
+            evidence_list=[],
+            findings=[finding],
+        )
+    )
+
+    assert report.investigation_id == "inv_fallback"
+    assert "Revenue decreased by 15%" in report.executive_summary
+    assert len(report.key_findings) == 1

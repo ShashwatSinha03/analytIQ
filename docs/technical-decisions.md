@@ -280,3 +280,51 @@
   - If a single year is present, the year is inferred with an explicit `inferred` assumption.
   - Timezone omissions are explicitly flagged as `unverified` assumptions rather than invented truths.
 - **Trade-off**: Increases interactive clarification for multi-year queries, preventing inaccurate cross-year comparisons.
+
+---
+
+## 23. Autonomous Investigation Lifecycle & DAG State Machine (Sprint 5)
+
+- **Decision**: Orchestrate multi-step investigations as state machines (`pending` -> `planning` -> `validating` -> `running` -> `completed` / `partially_completed` / `failed` / `cancelled`) driven by an explicit directed acyclic graph (DAG) dependency resolver.
+- **Context**: Executing structured multi-step investigation plans requires handling complex step interdependencies, failure cascades, and lifecycle traceability.
+- **Rationale**:
+  - `DependencyResolver` performs cycle detection (DFS with cycle path extraction) and topological sorting to guarantee step execution order.
+  - Failure isolation: If an intermediate step fails, downstream steps that explicitly depend on it are safely marked `skipped`, while independent branches continue executing.
+  - The investigation completes with `status = "partially_completed"`, preserving all completed evidence and findings rather than discarding the entire run.
+- **Trade-off**: Requires dependency declarations on each step (`depends_on`), preventing dynamic, unconstrained step generation during runtime.
+
+---
+
+## 24. Deterministic Evidence Provenance & Memory-Bounded Storage (Sprint 5)
+
+- **Decision**: All findings must trace directly to structured `EvidenceRecord` items emitted by underlying computational engines, with evidence rows bounded to `MAX_EVIDENCE_ROWS = 50`.
+- **Context**: LLM agent investigations frequently hallucinate metrics or consume excessive memory when buffering large intermediate data tables.
+- **Rationale**:
+  - `EvidenceCollector` extracts evidence directly from typed engine responses (`AnalyticsResponse`, `AnomalyDetectionResponse`, `ClusteringResponse`), recording engine type, formula, parameters, referenced columns, and sample size.
+  - Raw result rows are capped at 50 records per evidence item to guarantee bounded memory usage even when analyzing multi-million row datasets.
+  - Context passing between steps is limited to compact summary statistics via `ExecutionContextManager`.
+- **Trade-off**: Downstream steps cannot perform arbitrary full-table scans on raw intermediate dataframes in memory without querying the source engine.
+
+---
+
+## 25. Independent Mathematical & Non-Causal Verification (Sprint 5)
+
+- **Decision**: Finding assertions are independently audited and verified by `FindingVerifier` using strict mathematical recalculation and causal language scanning.
+- **Context**: AI-generated findings often misstate percentages, hallucinate numbers, or claim causal relationships from purely observational or correlational data.
+- **Rationale**:
+  - Mathematical integrity: Cited percentages and differences are independently recalculated against supporting evidence data. Mismatches greater than $\pm 0.01\%$ result in a `rejected` verification status.
+  - Non-causal discipline: Finding text is scanned for causal assertion keywords ("cause", "caused", "leads to", "drove"). Any correlation or unsupervised clustering finding using causal phrasing is downgraded from `verified` to `partially_verified` and annotated with explicit non-causal warnings.
+  - Missing evidence detection: Any finding lacking supporting evidence IDs is marked `unverified`.
+- **Trade-off**: Rejects speculative interpretations, prioritizing scientific correctness over persuasive narratives.
+
+---
+
+## 26. Deterministic Report Generation with LLM Offline Fallback (Sprint 5)
+
+- **Decision**: The investigation report builder guarantees 100% deterministic report generation offline, using LLM (Groq) strictly as an optional narrative summarizer.
+- **Context**: Investigations must succeed in air-gapped environments, during API outages, or when LLM API keys are unconfigured.
+- **Rationale**:
+  - `ReportBuilder` generates a complete, structured investigation report containing executive summary, key findings, evidence provenance, answered/unanswered questions, and actionable recommendations.
+  - If Groq is reachable and enabled, it synthesizes an executive summary strictly grounded in the verified findings.
+  - If Groq is unavailable, disabled, or fails to parse, `ReportBuilder` falls back immediately to a deterministic templated executive summary. All metrics, findings, and evidence remain identical.
+- **Trade-off**: Offline executive summaries are concise and templated, but 100% reliable and zero-latency.
