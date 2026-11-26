@@ -12,6 +12,7 @@ from app.ingestion.metadata_store import LocalMetadataStore, MetadataStore
 from app.ingestion.readers import read_csv_dataset, read_excel_dataset
 from app.ingestion.storage import LocalFileStorage, StorageBackend
 from app.ingestion.validators import (
+    sanitize_filename,
     stream_upload_to_temp,
     validate_file_extension,
     validate_xlsx_content,
@@ -43,7 +44,8 @@ class IngestionService:
     ) -> DatasetDetailResponse:
         """Validate, store, and profile an incoming dataset upload."""
         raw_filename = upload_file.filename or ""
-        file_ext = validate_file_extension(raw_filename)
+        clean_filename = sanitize_filename(raw_filename)
+        file_ext = validate_file_extension(clean_filename)
         dataset_id = str(uuid.uuid4())
 
         # Create temporary working file
@@ -74,7 +76,7 @@ class IngestionService:
 
             metadata = DatasetMetadata(
                 dataset_id=dataset_id,
-                original_filename=raw_filename,
+                original_filename=clean_filename,
                 file_format=file_ext,
                 file_size_bytes=file_size_bytes,
                 upload_timestamp=timestamp,

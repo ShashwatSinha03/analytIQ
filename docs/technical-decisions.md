@@ -375,3 +375,30 @@
     - Non-causal warnings and statistical notices are given prominent, unmissable callout treatment.
   - **Zero Fake Animations**: Execution state reflects synchronous HTTP API calls without synthetic streaming delays or deceptive progress bars.
 - **Trade-off**: Relies on synchronous API responses for investigations; real-time background progress streaming is deferred to future asynchronous worker architectures.
+
+---
+
+## 30. Deployment Readiness: Persistent Disks vs. Ephemeral Cloud Storage (Sprint 7)
+
+- **Decision**: Production deployments on container-based PaaS (Render, Railway, Fly.io, AWS ECS) **require a mounted persistent volume** for dataset storage, metadata, and investigation outputs.
+- **Context**: AnalytIQ's architecture relies on local file storage (`LocalFileStorage`, `LocalMetadataStore`, `LocalInvestigationStore`) rather than an external object store (S3) or managed database. In containerized environments, the root filesystem is ephemeral and wiped across redeployments, restarts, and horizontal auto-scaling events.
+- **Rationale**:
+  - Mounting a persistent disk (e.g. at `/var/data/analytiq`) allows the simple, high-performance file-based storage architecture to remain completely reliable in production without rewriting the storage tier for S3/Blob storage.
+  - Render blueprint (`render.yaml`) declares an explicit 10GB persistent disk at `/var/data/analytiq`.
+  - Ingestion, metadata, and investigation paths are configurable via environment variables (`DATA_STORAGE_DIR`, `METADATA_STORAGE_DIR`, `INVESTIGATION_STORAGE_DIR`).
+- **Trade-off**: Multi-node horizontal scaling is constrained because persistent volumes are generally single-instance read-write. For true multi-node horizontal scale, an object store (S3/GCS) + managed PostgreSQL backend would be required. For single-instance production tiers, persistent disk is dramatically simpler and faster.
+
+---
+
+## 31. Security Hardening & Threat Model (Sprint 7)
+
+- **Decision**: Implement defense-in-depth across upload validation, filename sanitization, path traversal, SQL injection, and HTTP transport headers.
+- **Context**: Tabular analytical platforms handle arbitrary user-submitted files and natural language queries, creating risks of path traversal, zip bombs, malicious formulas, and in-process SQL breakouts.
+- **Rationale**:
+  - **Filename Sanitization**: Upload filenames are scrubbed of path characters (`/`, `\`), null bytes (`\0`), and non-printable control characters, with length restricted to 255 chars. Files are saved on disk with server-generated UUID identifiers, making filesystem path manipulation impossible.
+  - **Path Traversal Defense**: All file access checks `Path.resolve().is_relative_to(base_dir)`.
+  - **DuckDB Sandboxing**: DuckDB instances run strictly in-memory with `enable_external_access: False`. SQL queries cannot read or write arbitrary host files or establish network sockets.
+  - **Security Headers**: Standard defense headers injected via `RequestTrackingMiddleware` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`).
+  - **Request ID Tracing**: Unique `X-Request-ID` attached to context variables and injected into structured logs for auditability.
+- **Trade-off**: Restricts advanced DuckDB features (like reading remote Parquet files directly from S3 via DuckDB SQL), but completely isolates the host machine from data exfiltration or arbitrary file access.
+

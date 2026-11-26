@@ -224,6 +224,23 @@ graph TD
   8. **Dataset Ingestion Modal (`DatasetUploadModal.tsx`)**:
      - Drag-and-drop file upload for CSV and XLSX formats with sheet selection support and progress indicator.
 
+### 4.7 Evaluation, Hardening & Deployment Architecture (Sprint 7)
+- **Multi-Layer Evaluation & Verification**:
+  - `test_evaluation_suite.py`: Synthetic benchmark fixtures with exact mathematical ground truths. Enforces invariant preservation for correlation ($r=1.0$), statistical hypotheses ($p < 0.05$), cluster separation ($Silhouette > 0.85$, $DB < 0.40$), and DAG cycle detection.
+  - `test_ai_reliability.py`: Rigorous evaluation of the Groq LLM planning and narrative synthesis pipeline under adversarial and failure conditions (hallucinated columns, prompt injection, numerical drift, unsupported causal assertion rejection, speculative explanation rejection, and deterministic fallback report generation).
+  - `test_benchmarks.py`: Empirical performance benchmarking across 1K, 10K, and 50K row datasets, asserting sub-second query response times (< 1.0s) and bounded ML fitting duration (< 10.0s).
+  - `test_e2e_integration.py`: End-to-end integration test exercising the full 11-step lifecycle over live HTTP endpoints.
+- **Security Boundaries**:
+  - `sanitize_filename`: Filename sanitization stripping paths, null bytes, non-printable characters, and bounding lengths to 255 characters.
+  - Path traversal defense: All storage lookups enforce `Path.resolve().is_relative_to(base_dir)`.
+  - DuckDB sandboxing: DuckDB instances operate in-memory with `enable_external_access: False`, preventing unauthorized file system or network queries.
+  - HTTP Security Headers: Injected on every response (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`).
+  - Request Tracing: `RequestTrackingMiddleware` injects incoming or generated UUID `X-Request-ID` into logging context and response headers.
+- **Operational & Storage Limits**:
+  - Storage is file-based (`LocalFileStorage`, `LocalMetadataStore`, `LocalInvestigationStore`).
+  - Deployments on container platforms (Render, Fly, AWS ECS) **must** mount a persistent volume at the data directory (`/var/data/analytiq`) to prevent data loss across container recycles.
+  - Concurrency control: `MAX_SIMULTANEOUS_INVESTIGATIONS` is strictly an in-process cooperative semaphore limit per backend worker, not a distributed cluster-wide lock.
+
 ---
 
 ## 5. Security & Isolation Boundaries

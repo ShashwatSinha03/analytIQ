@@ -15,12 +15,39 @@ SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
 ZIP_MAGIC_BYTES = b"PK\x03\x04"
 
 
+def sanitize_filename(filename: str) -> str:
+    """Sanitize uploaded filename to prevent directory traversal and control-character injection."""
+    if not filename:
+        raise FileValidationException("Filename cannot be empty.")
+
+    # Extract base filename without directory components
+    clean_name = Path(filename).name.strip()
+
+    # Strip null bytes and non-printable control characters
+    clean_name = clean_name.replace("\x00", "").replace("\r", "").replace("\n", "")
+    clean_name = "".join(c for c in clean_name if c.isprintable()).strip()
+
+    # Prevent relative traversal tokens that might survive
+    clean_name = clean_name.lstrip(".").strip()
+
+    if not clean_name:
+        raise FileValidationException("Filename is invalid or empty after sanitization.")
+
+    # Bound maximum filename length
+    if len(clean_name) > 255:
+        suffix = Path(clean_name).suffix
+        clean_name = clean_name[: 255 - len(suffix)] + suffix
+
+    return clean_name
+
+
 def validate_file_extension(filename: str) -> str:
     """Validate that the file extension is supported and return normalized extension."""
     if not filename:
         raise FileValidationException("Filename cannot be empty.")
 
-    suffix = Path(filename).suffix.lower()
+    clean = sanitize_filename(filename)
+    suffix = Path(clean).suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
         raise FileValidationException(
             f"Unsupported file format '{suffix}'. Only .csv and .xlsx files are supported."
