@@ -1,5 +1,5 @@
 # ==============================================================================
-# Render Blueprint Configuration for AnalytIQ Backend
+# Render Configuration for AnalytIQ Backend (100% Free Tier - No Credit Card)
 # ==============================================================================
 
 services:
@@ -7,26 +7,16 @@ services:
     name: analytiq-backend
     runtime: python
     region: oregon
-    plan: standard
+    plan: free
     buildCommand: "cd backend && pip install --upgrade pip && pip install -r requirements.txt"
     startCommand: "cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
-    disk:
-      name: analytiq-data
-      mountPath: /var/data/analytiq
-      sizeGB: 10
     envVars:
       - key: APP_ENV
         value: production
       - key: LOG_LEVEL
         value: INFO
       - key: CORS_ORIGINS
-        value: '["https://analytiq.vercel.app"]'
-      - key: DATA_STORAGE_DIR
-        value: /var/data/analytiq/storage
-      - key: METADATA_STORAGE_DIR
-        value: /var/data/analytiq/metadata
-      - key: INVESTIGATION_STORAGE_DIR
-        value: /var/data/analytiq/investigations
+        value: '["*"]'
       - key: GROQ_API_KEY
         sync: false
