@@ -189,9 +189,40 @@ graph TD
      - Persists investigation records and reports atomically to JSON storage (`data/investigations/<id>.json`).
      - Supports full lifecycle retrieval and listing across server restarts.
 
-### 4.6 Future Analytical Pipeline (Sprint 6)
-1. **Interactive Frontend Workspace (Sprint 6)**
-   - Investigation timeline, interactive DAG visualization, and streaming execution updates.
+### 4.6 Frontend & Product Integration Architecture (Sprint 6)
+- **Framework & Runtime**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide-React.
+- **Design System & Visual Ethos (`unslop`)**:
+  - Dark graphite surfaces (`#0f0f10`, `#141415`, `#19191b`, `#232325`), crisp neutral borders (`border-neutral-800`), clean typography, quiet chrome, zero glowing gradient slop.
+- **Components & Workspace Views**:
+  1. **Workspace Navigation & Sidebar (`Sidebar.tsx`)**:
+     - Live dataset list with row/column counts, file formats, and upload timestamps.
+     - Single-click dataset selection, active item state, and confirmation-guarded deletion.
+  2. **Dataset Overview (`DatasetOverview.tsx`)**:
+     - High-level KPIs (rows, columns, format, size, duplicate rows count and percentage).
+     - Automated quality diagnostics and warning alerts.
+     - Comprehensive column profile table with inferred types, null percentages, unique counts, distribution parameters (mean, median, std, min, max), and column detail inspector.
+  3. **Data Explorer (`DataExplorer.tsx`)**:
+     - Paginated dataset preview (`/api/v1/datasets/{id}/preview`) with configurable limits (25, 50, 100 rows).
+     - Bounded memory rendering ensuring browser responsiveness on large datasets.
+  4. **Deterministic Analytics Workspace (`AnalyticsWorkspace.tsx`)**:
+     - Form-based structured analytical query constructor: Aggregation & Grouping, Time Series, Pearson/Spearman Correlation, Group Statistical Comparisons (t-test / Mann-Whitney), and Top-N Ranking.
+     - Interactive filter builder (numeric, string, null checks).
+     - Tabular results, execution duration metrics, and mandatory scientific non-causal warnings.
+  5. **Machine Learning Workspace (`MLWorkspace.tsx`)**:
+     - Anomaly Detection: Multivariate Isolation Forest and Robust MAD Z-score with contamination rate, feature scaling, and missing value strategies. Outlier table with anomaly scores and contributing feature z-scores.
+     - Clustering: K-Means and DBSCAN with Silhouette and Davies-Bouldin evaluation metrics, noise point counting, and cluster centroid profiles.
+  6. **AI Investigation Workspace (`InvestigationWorkspace.tsx`)**:
+     - Natural language question formulation.
+     - Plan compilation preview showing semantic column mappings (user term to physical column), execution DAG, and clarification alerts.
+     - Synchronous execution monitoring with step-by-step telemetry, elapsed durations, and evidence provenance tracking.
+     - Past investigation history list.
+  7. **Investigation Report View (`InvestigationReportView.tsx`)**:
+     - Executive summary narrative grounded in verified findings.
+     - Verified vs Partially Verified findings breakdown with confidence scores and limitations.
+     - Full evidence provenance table showing sample sizes, calculation formulas, and referenced columns.
+     - Export / print capability.
+  8. **Dataset Ingestion Modal (`DatasetUploadModal.tsx`)**:
+     - Drag-and-drop file upload for CSV and XLSX formats with sheet selection support and progress indicator.
 
 ---
 

@@ -344,6 +344,21 @@ List all investigations conducted on a dataset:
 curl -s http://localhost:8000/api/v1/datasets/<DATASET_ID>/investigations | jq .
 ```
 
+### Frontend & Product Integration (Sprint 6)
+
+Launch the Next.js frontend application to explore data and conduct investigations visually:
+```bash
+cd frontend
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) to access:
+- **Landing Dashboard**: Ingest CSV/XLSX datasets, review existing datasets with rows/columns/format metrics, and inspect backend API status.
+- **Dataset Overview**: Interactive schema inspection, inferred types, null stats, numeric distributions (mean, median, std, min, max), top categorical values, and quality warnings.
+- **Raw Data Explorer**: Bounded paginated preview (`/preview`) with customizable row limits (25, 50, 100 rows).
+- **Deterministic Analytics Workspace**: Structured query builder for aggregations, time-series, Pearson/Spearman correlations, two-sample $t$-test / Mann-Whitney comparisons, and ranking.
+- **Machine Learning Workspace**: Multivariate Isolation Forest and Robust MAD Z-score anomaly detection, plus K-Means and DBSCAN clustering with Silhouette and Davies-Bouldin evaluation metrics.
+- **Autonomous Investigation**: Natural language question compilation into structured DAG plans, step-by-step execution telemetry, evidence provenance tracking, and verified executive reports.
+
 ---
 
 ## 6. Architecture & Development Guidelines

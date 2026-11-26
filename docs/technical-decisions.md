@@ -359,3 +359,19 @@
   - **Cooperative Deadline — Investigation Duration (`MAX_INVESTIGATION_DURATION_SECONDS = 120.0`)**: Measured using a monotonic clock (`time.monotonic()`). Checks remaining time before beginning each step and immediately post-step. If the cooperative deadline is reached, subsequent steps are safely skipped with an explicit notice citing actual elapsed time. The system never claims an investigation terminated at exactly 120s if an in-flight operation ran past that mark.
   - **Cancellation Scope**: In the synchronous architecture, background task cancellation is explicitly documented as unsupported. The system never reports a status as `cancelled` without genuine preemption.
 - **Trade-off**: Simple, self-contained architecture with zero external infrastructure dependencies; distributed rate limiting would require an external key-value store (e.g. Redis).
+
+---
+
+## 29. Frontend Architecture: Next.js 15 App Router & Unslop Design System (Sprint 6)
+
+- **Decision**: The user interface is built on Next.js 15 using React 19, TypeScript, Tailwind CSS, and strict adherence to the `unslop` design principles (graphite surfaces, quiet chrome, restrained accents, zero purple gradient bloat).
+- **Context**: Data investigation platforms require clarity, high information density, and statistical seriousness rather than decorative consumer AI chatbot aesthetics.
+- **Rationale**:
+  - **Sub-View Separation**: Clean separation of analytical concerns into dedicated workspaces: Dataset Overview, Data Explorer, Deterministic Analytics, Machine Learning Engine, and AI Investigation.
+  - **Bounded Rendering**: Dataset raw previews are strictly paginated with explicit offset/limit controls (`/api/v1/datasets/{id}/preview`). Raw datasets are never dumped into browser memory.
+  - **Traceability in UI**:
+    - Column mapping traceability is surfaced directly in the planning preview (user term $\to$ physical dataset column).
+    - Finding cards explicitly display verification status badges (`verified`, `partially_verified`) and clickable evidence IDs linking to the evidence provenance table.
+    - Non-causal warnings and statistical notices are given prominent, unmissable callout treatment.
+  - **Zero Fake Animations**: Execution state reflects synchronous HTTP API calls without synthetic streaming delays or deceptive progress bars.
+- **Trade-off**: Relies on synchronous API responses for investigations; real-time background progress streaming is deferred to future asynchronous worker architectures.

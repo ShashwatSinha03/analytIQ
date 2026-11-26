@@ -1,115 +1,355 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import { listDatasets, getDatasetDetail, deleteDataset } from "@/lib/api";
+import { DatasetMetadata, DatasetDetailResponse } from "@/types/api";
+import { Sidebar } from "@/components/Sidebar";
+import { DatasetUploadModal } from "@/components/DatasetUploadModal";
+import { DatasetOverview } from "@/components/DatasetOverview";
+import { DataExplorer } from "@/components/DataExplorer";
+import { AnalyticsWorkspace } from "@/components/AnalyticsWorkspace";
+import { MLWorkspace } from "@/components/MLWorkspace";
+import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { SystemStatus } from "@/components/SystemStatus";
-import { Database, LineChart, BrainCircuit, ShieldCheck, Layers } from "lucide-react";
+import {
+  Database,
+  UploadCloud,
+  BrainCircuit,
+  Trash2,
+  FileSpreadsheet,
+} from "lucide-react";
+
+type ActiveTab = "overview" | "explorer" | "analytics" | "ml" | "investigation";
 
 export default function Home() {
+  const [datasets, setDatasets] = useState<DatasetMetadata[]>([]);
+  const [selectedDatasetId, setSelectedDatasetId] = useState<string | null>(null);
+  const [selectedDatasetDetail, setSelectedDatasetDetail] = useState<DatasetDetailResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [loadingDatasets, setLoadingDatasets] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchDatasets = useCallback(async () => {
+    setLoadingDatasets(true);
+    try {
+      const res = await listDatasets();
+      setDatasets(res.datasets);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load datasets.");
+    } finally {
+      setLoadingDatasets(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDatasets();
+  }, [fetchDatasets]);
+
+  const loadDatasetDetail = useCallback(async (id: string) => {
+    setSelectedDatasetId(id);
+    setLoadingDetail(true);
+    setError(null);
+    try {
+      const res = await getDatasetDetail(id);
+      setSelectedDatasetDetail(res);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load dataset details.");
+      setSelectedDatasetDetail(null);
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, []);
+
+  const handleDeleteDataset = async (id: string) => {
+    try {
+      await deleteDataset(id);
+      setDatasets((prev) => prev.filter((d) => d.dataset_id !== id));
+      if (selectedDatasetId === id) {
+        setSelectedDatasetId(null);
+        setSelectedDatasetDetail(null);
+        setActiveTab("overview");
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete dataset.");
+    }
+  };
+
+  const handleUploadSuccess = (data: DatasetDetailResponse) => {
+    setIsUploadOpen(false);
+    setDatasets((prev) => [data.metadata, ...prev.filter((d) => d.dataset_id !== data.metadata.dataset_id)]);
+    setSelectedDatasetId(data.metadata.dataset_id);
+    setSelectedDatasetDetail(data);
+    setActiveTab("overview");
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
-      {/* Top Navigation Bar */}
-      <header className="border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div className="flex h-screen bg-[#141415] text-neutral-100 overflow-hidden font-sans antialiased">
+      {/* Left Navigation Sidebar */}
+      <Sidebar
+        datasets={datasets}
+        selectedDatasetId={selectedDatasetId}
+        onSelectDataset={(id) => loadDatasetDetail(id)}
+        onOpenUploadModal={() => setIsUploadOpen(true)}
+        onDeleteDataset={handleDeleteDataset}
+        loading={loadingDatasets}
+      />
+
+      {/* Main Content Workspace Area */}
+      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+        {/* Top Header Bar */}
+        <header className="h-16 px-6 border-b border-neutral-800 bg-[#0f0f10] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            {selectedDatasetDetail ? (
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileSpreadsheet className="w-5 h-5 text-neutral-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-neutral-100 truncate" title={selectedDatasetDetail.metadata.original_filename}>
+                      {selectedDatasetDetail.metadata.original_filename}
+                    </span>
+                    <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-400">
+                      {selectedDatasetDetail.metadata.file_format}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono text-neutral-400">
+                    {selectedDatasetDetail.metadata.row_count.toLocaleString()} rows · {selectedDatasetDetail.metadata.column_count} cols
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-sm text-neutral-100">AnalytIQ Workspace</span>
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700/80">
+                  Sprint 6 · Product Integration
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Right Header Navigation & Actions */}
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/20">
-              Q
+            {selectedDatasetDetail ? (
+              <div className="flex items-center gap-1 bg-[#141415] border border-neutral-800 rounded-lg p-1 text-xs">
+                <button
+                  onClick={() => setActiveTab("overview")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                    activeTab === "overview"
+                      ? "bg-[#232325] text-neutral-100 shadow-sm"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  Overview
+                </button>
+                <button
+                  onClick={() => setActiveTab("explorer")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                    activeTab === "explorer"
+                      ? "bg-[#232325] text-neutral-100 shadow-sm"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  Raw Data
+                </button>
+                <button
+                  onClick={() => setActiveTab("analytics")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                    activeTab === "analytics"
+                      ? "bg-[#232325] text-neutral-100 shadow-sm"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  Analytics
+                </button>
+                <button
+                  onClick={() => setActiveTab("ml")}
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                    activeTab === "ml"
+                      ? "bg-[#232325] text-neutral-100 shadow-sm"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  ML Engine
+                </button>
+                <button
+                  onClick={() => setActiveTab("investigation")}
+                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 ${
+                    activeTab === "investigation"
+                      ? "bg-neutral-100 text-neutral-900 shadow-sm"
+                      : "text-neutral-300 hover:text-neutral-100"
+                  }`}
+                >
+                  <BrainCircuit className="w-3.5 h-3.5" />
+                  <span>Investigate</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setIsUploadOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>Upload Dataset</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Scrollable Viewport Body */}
+        <main className="flex-1 overflow-y-auto p-6">
+          {error && (
+            <div className="mb-6 p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs">
+              {error}
             </div>
+          )}
+
+          {loadingDetail ? (
+            <div className="h-64 flex flex-col items-center justify-center text-xs text-neutral-400 space-y-2">
+              <div className="w-5 h-5 border-2 border-neutral-600 border-t-neutral-200 rounded-full animate-spin" />
+              <span>Loading dataset schema and profile...</span>
+            </div>
+          ) : selectedDatasetDetail ? (
             <div>
-              <span className="font-bold text-lg tracking-tight text-white">AnalytIQ</span>
-              <span className="ml-2 text-xs font-mono px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700">
-                Sprint 0 · Foundation
-              </span>
+              {activeTab === "overview" && (
+                <DatasetOverview
+                  dataset={selectedDatasetDetail}
+                  onNavigateToExplorer={() => setActiveTab("explorer")}
+                  onNavigateToAnalytics={() => setActiveTab("analytics")}
+                  onNavigateToInvestigation={() => setActiveTab("investigation")}
+                />
+              )}
+              {activeTab === "explorer" && (
+                <DataExplorer datasetId={selectedDatasetDetail.metadata.dataset_id} />
+              )}
+              {activeTab === "analytics" && (
+                <AnalyticsWorkspace dataset={selectedDatasetDetail} />
+              )}
+              {activeTab === "ml" && (
+                <MLWorkspace dataset={selectedDatasetDetail} />
+              )}
+              {activeTab === "investigation" && (
+                <InvestigationWorkspace dataset={selectedDatasetDetail} />
+              )}
             </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-xs text-neutral-400 font-mono">
-            <span>Next.js 15</span>
-            <span className="text-neutral-600">/</span>
-            <span>FastAPI</span>
-            <span className="text-neutral-600">/</span>
-            <span>DuckDB</span>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Workspace Shell */}
-      <main className="flex-1 max-w-6xl mx-auto w-full px-6 py-10 space-y-10">
-        {/* Hero Banner */}
-        <section className="space-y-3">
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            AI-Powered Data Investigation Platform
-          </h1>
-          <p className="text-neutral-400 max-w-3xl leading-relaxed text-base">
-            AnalytIQ combines statistical rigor, high-performance in-process analytics,
-            and controlled agentic reasoning to test hypotheses and uncover evidence-backed insights.
-          </p>
-        </section>
-
-        {/* Backend Communication & System Health Card */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">
-              Infrastructure Connectivity
-            </h2>
-            <span className="text-xs text-neutral-500">FastAPI &lt;-&gt; Next.js</span>
-          </div>
-          <SystemStatus />
-        </section>
-
-        {/* Planned Architecture Pipeline Blueprint */}
-        <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">
-            Sprint Architectural Blueprint
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-neutral-800/80 bg-neutral-900/40">
-              <div className="flex items-center gap-2 text-blue-400 mb-2">
-                <Database className="w-4 h-4" />
-                <h3 className="text-sm font-semibold text-neutral-200">1. Data Engine</h3>
+          ) : (
+            /* Landing Dashboard */
+            <div className="max-w-5xl mx-auto space-y-8 py-4">
+              {/* Hero Banner */}
+              <div className="p-8 rounded-xl border border-neutral-800 bg-[#19191b] space-y-4">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#141415] border border-neutral-800 text-[11px] font-mono text-neutral-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                  AnalytIQ Core Operational
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-100">
+                  Autonomous Data Investigation &amp; Statistical Verification
+                </h1>
+                <p className="text-sm text-neutral-400 leading-relaxed max-w-2xl">
+                  Formulate natural language analytical hypotheses. AnalytIQ compiles deterministic query DAGs, runs statistical comparisons and ML anomaly models, and generates evidence-backed reports.
+                </p>
+                <div className="pt-2 flex items-center gap-3">
+                  <button
+                    onClick={() => setIsUploadOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors shadow-sm"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload CSV or XLSX Dataset</span>
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Ingestion, type inference, schema validation, and DuckDB analytical queries.
-              </p>
-              <div className="mt-3 text-[10px] font-mono text-neutral-500">Planned · Sprint 1-2</div>
-            </div>
 
-            <div className="p-4 rounded-xl border border-neutral-800/80 bg-neutral-900/40">
-              <div className="flex items-center gap-2 text-amber-400 mb-2">
-                <LineChart className="w-4 h-4" />
-                <h3 className="text-sm font-semibold text-neutral-200">2. Analytics &amp; ML</h3>
+              {/* Uploaded Datasets Table / Cards */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                    Uploaded Datasets ({datasets.length})
+                  </h2>
+                  <span className="text-[11px] text-neutral-400">
+                    Select a dataset to begin exploration and analysis
+                  </span>
+                </div>
+
+                {datasets.length === 0 ? (
+                  <div className="p-8 rounded-lg border border-neutral-800 bg-[#19191b] text-center space-y-3">
+                    <Database className="w-8 h-8 mx-auto text-neutral-400" />
+                    <div className="text-sm font-medium text-neutral-200">No datasets found</div>
+                    <p className="text-xs text-neutral-400 max-w-sm mx-auto">
+                      Upload your tabular dataset to inspect column distributions, compute correlations, run ML clustering, or initiate an autonomous investigation.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {datasets.map((ds) => (
+                      <div
+                        key={ds.dataset_id}
+                        onClick={() => loadDatasetDetail(ds.dataset_id)}
+                        className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] hover:bg-[#202023] cursor-pointer transition-colors space-y-3 group"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-neutral-200 truncate group-hover:text-white" title={ds.original_filename}>
+                              {ds.original_filename}
+                            </div>
+                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                              Uploaded {new Date(ds.upload_timestamp).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteDataset(ds.dataset_id);
+                            }}
+                            className="text-neutral-400 hover:text-rose-400 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                            title="Delete dataset"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="pt-2 border-t border-neutral-800/80 grid grid-cols-3 gap-2 text-center text-xs font-mono">
+                          <div className="p-1.5 rounded bg-[#141415]">
+                            <div className="text-[10px] text-neutral-400">Rows</div>
+                            <div className="font-semibold text-neutral-200 mt-0.5">
+                              {ds.row_count.toLocaleString()}
+                            </div>
+                          </div>
+                          <div className="p-1.5 rounded bg-[#141415]">
+                            <div className="text-[10px] text-neutral-400">Cols</div>
+                            <div className="font-semibold text-neutral-200 mt-0.5">
+                              {ds.column_count}
+                            </div>
+                          </div>
+                          <div className="p-1.5 rounded bg-[#141415]">
+                            <div className="text-[10px] text-neutral-400">Format</div>
+                            <div className="font-semibold text-neutral-200 mt-0.5 uppercase">
+                              {ds.file_format}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                SciPy statistical tests, distribution profiling, and scikit-learn anomaly detection.
-              </p>
-              <div className="mt-3 text-[10px] font-mono text-neutral-500">Planned · Sprint 3</div>
-            </div>
 
-            <div className="p-4 rounded-xl border border-neutral-800/80 bg-neutral-900/40">
-              <div className="flex items-center gap-2 text-purple-400 mb-2">
-                <BrainCircuit className="w-4 h-4" />
-                <h3 className="text-sm font-semibold text-neutral-200">3. Reasoning Layer</h3>
+              {/* System Connectivity */}
+              <div className="space-y-4 pt-4 border-t border-neutral-800/80">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  System Architecture &amp; Connectivity
+                </h2>
+                <SystemStatus />
               </div>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Groq API integration with provider abstraction and analytical query translation.
-              </p>
-              <div className="mt-3 text-[10px] font-mono text-neutral-500">Planned · Sprint 4</div>
             </div>
+          )}
+        </main>
+      </div>
 
-            <div className="p-4 rounded-xl border border-neutral-800/80 bg-neutral-900/40">
-              <div className="flex items-center gap-2 text-emerald-400 mb-2">
-                <ShieldCheck className="w-4 h-4" />
-                <h3 className="text-sm font-semibold text-neutral-200">4. Investigation</h3>
-              </div>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Evidence verification, automated hypothesis synthesis, and reproducible reports.
-              </p>
-              <div className="mt-3 text-[10px] font-mono text-neutral-500">Planned · Sprint 5</div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-neutral-800/80 py-6 text-center text-xs text-neutral-500">
-        AnalytIQ Engineering Platform &bull; Sprint 0 Architecture Foundation Verified
-      </footer>
+      {/* Dataset Upload Modal */}
+      <DatasetUploadModal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        onSuccess={handleUploadSuccess}
+      />
     </div>
   );
 }
