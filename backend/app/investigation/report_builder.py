@@ -68,7 +68,16 @@ SPECULATIVE_EXPLANATION_REGEX = re.compile(
 
 
 class NarrativeValidator:
-    """Deterministic validator for LLM-generated report narratives with qualitative alignment checks."""
+    """Heuristic safety filter for LLM-generated report narratives.
+
+    IMPORTANT SAFETY DISCLAIMER:
+    This validator is a defensive heuristic filter, NOT a formal semantic correctness proof.
+    Regex checks and vocabulary comparisons can detect obvious invented numbers, unsupported
+    causal triggers, and directional trend reversals, but CANNOT mathematically guarantee that
+    every qualitative clause or subtle nuance in natural language is strictly supported by
+    empirical evidence. The deterministic templated report remains the primary trusted,
+    verifiable source of truth.
+    """
 
     @staticmethod
     def extract_numbers(text: str) -> Set[str]:

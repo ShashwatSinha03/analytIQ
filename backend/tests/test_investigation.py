@@ -1023,6 +1023,115 @@ def test_investigation_concurrency_lifecycle_and_leak_prevention(client: TestCli
     assert InvestigationOrchestrator._active_investigations_count == 0
 
 
+def test_investigation_concurrency_failure_paths_leak_prevention(client: TestClient, sample_dataset: str, monkeypatch):
+    """Verify concurrency counter is never leaked across storage failures, unhandled exceptions, and partial completions."""
+    from app.investigation.orchestrator import InvestigationOrchestrator
+    from app.main import app
+    from app.api.v1.endpoints.investigations import get_investigation_orchestrator
+
+    simple_plan = {
+        "plan_id": "p_failure_test",
+        "dataset_id": sample_dataset,
+        "original_question": "Failure test",
+        "intent": "aggregation",
+        "confidence": 1.0,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": ["aggregate"],
+        "required_execution_engines": ["duckdb"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "s1",
+                "description": "Sum revenue",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "sum", "column": "revenue"},
+                "depends_on": [],
+                "expected_output": "Sum",
+            }
+        ],
+        "expected_outputs": [],
+        "assumptions": [],
+        "warnings": [],
+        "limitations": [],
+    }
+
+    isolated_orchestrator = app.dependency_overrides[get_investigation_orchestrator]()
+
+    # TestClient by default raises 500 server exceptions rather than returning 500 response unless raise_server_exceptions=False
+    safe_client = TestClient(app, raise_server_exceptions=False)
+
+    # Path A: Storage persistence failure during initial RUNNING save
+    save_call_count = 0
+    original_save = isolated_orchestrator.investigation_store.save
+
+    def failing_initial_save(record):
+        nonlocal save_call_count
+        save_call_count += 1
+        if save_call_count == 1:
+            raise IOError("Simulated disk write failure during initial save")
+        return original_save(record)
+
+    monkeypatch.setattr(isolated_orchestrator.investigation_store, "save", failing_initial_save)
+
+    res_fail_init = safe_client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Init save failure", "plan": simple_plan},
+    )
+    assert res_fail_init.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # Path B: Storage persistence failure during finalization save
+    save_call_count = 0
+
+    def failing_final_save(record):
+        nonlocal save_call_count
+        save_call_count += 1
+        # Call 1 is initial, call 2 is step interim, call 3 is final
+        if record.status in (InvestigationStatus.COMPLETED, InvestigationStatus.PARTIALLY_COMPLETED, InvestigationStatus.FAILED):
+            raise IOError("Simulated disk write failure during final save")
+        return original_save(record)
+
+    monkeypatch.setattr(isolated_orchestrator.investigation_store, "save", failing_final_save)
+
+    res_fail_final = safe_client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Final save failure", "plan": simple_plan},
+    )
+    assert res_fail_final.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # Path C: Unexpected internal exception inside step execution loop
+    def crashing_execute_step(*args, **kwargs):
+        raise RuntimeError("Unexpected internal crash during step execution")
+
+    monkeypatch.setattr(isolated_orchestrator.executor, "execute_step", crashing_execute_step)
+    monkeypatch.setattr(isolated_orchestrator.investigation_store, "save", original_save)
+
+    res_crash = safe_client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Crash test", "plan": simple_plan},
+    )
+    assert res_crash.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # Path D: Verify subsequent request can still acquire capacity and succeed cleanly
+    monkeypatch.undo()
+    res_subsequent = safe_client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Clean query after failures", "plan": simple_plan},
+    )
+    assert res_subsequent.status_code == status.HTTP_201_CREATED
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+
 def test_investigation_total_duration_timeout_enforced(client: TestClient, sample_dataset: str, monkeypatch):
     """Verify total duration timeout aborts remaining steps."""
     plan = {

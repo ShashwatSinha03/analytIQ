@@ -154,7 +154,7 @@ class Settings(BaseSettings):
         default=5,
         ge=1,
         le=50,
-        description="Maximum concurrent investigations executed simultaneously on server",
+        description="Maximum concurrent investigations executed simultaneously per backend process (in-process limit, not deployment-wide across multiple workers/nodes)",
     )
 
     @field_validator("CORS_ORIGINS", mode="before")

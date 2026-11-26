@@ -44,9 +44,13 @@ logger = get_logger(__name__)
 
 
 class InvestigationOrchestrator:
-    """Central orchestrator for autonomous analytical investigations with resource governance."""
+    """Central orchestrator for autonomous analytical investigations with in-process resource governance.
 
-    # Process-wide concurrency tracking across orchestrator instances
+    Note: Concurrency limits are strictly in-process (per Python process/worker). They do not enforce
+    a distributed or deployment-wide concurrency ceiling across multi-worker or multi-container deployments.
+    """
+
+    # In-process concurrency tracking across orchestrator instances within the current Python process
     _active_investigations_lock = threading.Lock()
     _active_investigations_count = 0
 
@@ -79,17 +83,17 @@ class InvestigationOrchestrator:
         plan: Optional[InvestigationPlan] = None,
     ) -> InvestigationRecord:
         """Execute a full autonomous investigation under concurrency and resource governance."""
-        # 0. Enforce simultaneous investigations concurrency ceiling
+        # 0. Enforce per-process simultaneous investigations concurrency ceiling
         max_simultaneous = self.settings.MAX_SIMULTANEOUS_INVESTIGATIONS
         with InvestigationOrchestrator._active_investigations_lock:
             if InvestigationOrchestrator._active_investigations_count >= max_simultaneous:
                 logger.warning(
-                    "Simultaneous investigation limit reached (%d/%d)",
+                    "In-process simultaneous investigation limit reached (%d/%d)",
                     InvestigationOrchestrator._active_investigations_count,
                     max_simultaneous,
                 )
                 raise InvestigationConcurrencyException(
-                    f"Maximum simultaneous investigations ({max_simultaneous}) reached. Please retry shortly."
+                    f"In-process maximum simultaneous investigations ({max_simultaneous}) reached. Please retry shortly."
                 )
             InvestigationOrchestrator._active_investigations_count += 1
 

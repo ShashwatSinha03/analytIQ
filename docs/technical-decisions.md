@@ -331,30 +331,31 @@
 
 ---
 
-## 27. LLM Report Narrative Verification & Qualitative Drift Guard (Sprint 5 Final)
+## 27. LLM Report Narrative Verification: Heuristic Safety Filter vs. Semantic Proof (Sprint 5 Final)
 
-- **Decision**: All LLM-generated narrative executive summaries are deterministically audited by `NarrativeValidator` against both quantitative invariants and qualitative boundaries. Narratives must explicitly cite verified finding IDs (`[finding_id]`), must not introduce invented numbers or altered percentages, must not invent unverified or ineligible finding IDs, must not use alternative causal formulations for correlational/observational findings, must not reverse empirical trends (e.g. asserting growth when findings document a decline), and must not introduce speculative/invented qualitative explanations.
-- **Context**: LLMs tend to invent plausible-sounding external explanations (e.g. "likely due to customer churn", "suggests a marketing strategy"), reverse polarities, or introduce subtle causal phrasing ("resulted in", "drove", "triggered", "explains").
+- **Decision**: `NarrativeValidator` is implemented and documented as a heuristic safety filter, NOT a formal semantic correctness proof. The deterministic templated report is preserved as the trusted, verifiable reporting path.
+- **Context**: LLM narratives can be persuasive while subtly misrepresenting data. Regex and token matching can catch obvious errors (invented numbers, altered percentages, blatant trend reversals, explicit causal keywords), but cannot guarantee that every qualitative clause or semantic nuance in open-ended natural language is strictly supported by evidence.
 - **Rationale**:
-  - `NarrativeValidator` combines:
+  - The system does not claim that LLM-generated narratives are mathematically proven or "fully verified".
+  - `NarrativeValidator` acts as a defensive guardrail:
     1. Finding eligibility checking: Only `verified` and `partially_verified` findings can be referenced.
     2. Exact numerical token matching: Whitelists only numerical values present in referenced finding titles and descriptions.
     3. Expanded causal formulation detection: Rejects diverse causal patterns (`caused`, `drove`, `led to`, `resulted in`, `due to`, `triggers`, `explains`, `responsible for`, `determines`).
     4. Speculative explanation filtering: Blocks conjecture patterns (`likely due to`, `probably because`, `might be explained by`, `suggests a strategy of`).
-    5. Directional trend alignment: Compares vocabulary polarities to block trend reversals (e.g. claiming increase when findings document a decrease).
-  - If any validation check fails, the narrative is discarded and the report immediately uses deterministic templated summaries.
-- **Trade-off**: Requires strict LLM adherence to finding text. When in doubt, the system guarantees 100% deterministic, evidence-grounded reports.
+    5. Directional trend alignment: Compares vocabulary polarities to block trend reversals.
+  - If any check fails, the narrative is discarded and replaced with the deterministic templated executive summary.
+- **Trade-off**: Protects reports from obvious LLM hallucinations while maintaining engineering integrity regarding the limits of NLP verification.
 
 ---
 
-## 28. Resource Governance: Hard Limits vs. Cooperative Deadlines (Sprint 5 Final)
+## 28. Resource Governance: Per-Process Limits vs. Distributed State (Sprint 5 Final)
 
-- **Decision**: Clearly partition resource enforcement into hard mechanical limits versus cooperative execution deadlines, accurately reporting actual execution durations without false claims of instant preemption.
-- **Context**: Synchronous C-extension operations (e.g. scikit-learn model fitting) running in Python threads cannot be preemptively terminated mid-execution from within the same Python process.
+- **Decision**: Concurrency limits (`MAX_SIMULTANEOUS_INVESTIGATIONS = 5`) are explicitly scoped as **per-process** in-memory limits, not deployment-wide or distributed guarantees across multiple processes or cluster nodes.
+- **Context**: AnalytIQ maintains a modular monolith architecture without Redis, Celery, or external distributed coordination services.
 - **Rationale**:
-  - **Hard Limit — Concurrency**: Global thread-safe capacity ceiling (`MAX_SIMULTANEOUS_INVESTIGATIONS = 5`). Atomically acquired before execution begins and guaranteed released in a `finally` block on all paths (success, failure, timeout, validation error). Excess requests are immediately rejected with HTTP 429.
+  - **Per-Process Concurrency Limit**: Enforced via in-process `threading.Lock` within the single Python process. It prevents thread starvation within a single worker instance, but does not provide distributed rate-limiting across multi-worker Gunicorn/Uvicorn setups or multi-container Kubernetes pods.
   - **Hard Limit — Step Count**: `MAX_INVESTIGATION_STEPS = 10`. Enforced upfront by `PlanValidator` and orchestrator before any computation starts.
   - **Hard Limit — DuckDB Execution**: In-process DuckDB queries are interrupted via `connection.interrupt()` by a dedicated watchdog timer thread (`duckdb_timeout_watchdog`).
   - **Cooperative Deadline — Investigation Duration (`MAX_INVESTIGATION_DURATION_SECONDS = 120.0`)**: Measured using a monotonic clock (`time.monotonic()`). Checks remaining time before beginning each step and immediately post-step. If the cooperative deadline is reached, subsequent steps are safely skipped with an explicit notice citing actual elapsed time. The system never claims an investigation terminated at exactly 120s if an in-flight operation ran past that mark.
   - **Cancellation Scope**: In the synchronous architecture, background task cancellation is explicitly documented as unsupported. The system never reports a status as `cancelled` without genuine preemption.
-- **Trade-off**: Heavy ML operations cannot be killed mid-fit without separate worker processes; cooperative checks bound total investigation runtimes across multi-step sequences.
+- **Trade-off**: Simple, self-contained architecture with zero external infrastructure dependencies; distributed rate limiting would require an external key-value store (e.g. Redis).
