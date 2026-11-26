@@ -10,7 +10,6 @@ import { DataExplorer } from "@/components/DataExplorer";
 import { AnalyticsWorkspace } from "@/components/AnalyticsWorkspace";
 import { MLWorkspace } from "@/components/MLWorkspace";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
-import { SystemStatus } from "@/components/SystemStatus";
 import {
   Database,
   UploadCloud,
@@ -126,9 +125,6 @@ export default function Home() {
             ) : (
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-sm text-neutral-100">AnalytIQ Workspace</span>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700/80">
-                  Sprint 6 · Product Integration
-                </span>
               </div>
             )}
           </div>
@@ -395,14 +391,6 @@ export default function Home() {
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* System Connectivity */}
-              <div className="space-y-4 pt-4 border-t border-neutral-800/80">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  System Architecture &amp; Connectivity
-                </h2>
-                <SystemStatus />
               </div>
             </div>
           )}

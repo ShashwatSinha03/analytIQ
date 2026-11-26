@@ -146,10 +146,10 @@ export function Sidebar({
 
       {/* Footer System Info */}
       <div className="p-3 border-t border-neutral-800/80 text-[11px] font-mono text-neutral-400 flex items-center justify-between">
-        <span>FastAPI + DuckDB</span>
+        <span>AnalytIQ v1.0</span>
         <span className="text-emerald-500 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-          Ready
+          Operational
         </span>
       </div>
     </aside>
