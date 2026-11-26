@@ -1,6 +1,8 @@
 """Investigation orchestrator managing lifecycle, step dispatching, evidence, and reporting."""
 
+import asyncio
 from datetime import datetime, timezone
+import threading
 import time
 import uuid
 from typing import List, Optional, Set
@@ -8,7 +10,9 @@ from app.analytics.engine import AnalyticsEngine
 from app.core.config import Settings, get_settings
 from app.core.exceptions import (
     DatasetNotFoundException,
+    InvestigationConcurrencyException,
     InvestigationNotFoundException,
+    InvestigationTimeoutException,
     InvestigationValidationException,
 )
 from app.core.logging import get_logger
@@ -40,7 +44,11 @@ logger = get_logger(__name__)
 
 
 class InvestigationOrchestrator:
-    """Central orchestrator for autonomous analytical investigations."""
+    """Central orchestrator for autonomous analytical investigations with resource governance."""
+
+    # Process-wide concurrency tracking across orchestrator instances
+    _active_investigations_lock = threading.Lock()
+    _active_investigations_count = 0
 
     def __init__(
         self,
@@ -70,9 +78,40 @@ class InvestigationOrchestrator:
         question: str,
         plan: Optional[InvestigationPlan] = None,
     ) -> InvestigationRecord:
-        """Execute a full autonomous investigation from plan creation through verification and reporting."""
+        """Execute a full autonomous investigation under concurrency and resource governance."""
+        # 0. Enforce simultaneous investigations concurrency ceiling
+        max_simultaneous = self.settings.MAX_SIMULTANEOUS_INVESTIGATIONS
+        with InvestigationOrchestrator._active_investigations_lock:
+            if InvestigationOrchestrator._active_investigations_count >= max_simultaneous:
+                logger.warning(
+                    "Simultaneous investigation limit reached (%d/%d)",
+                    InvestigationOrchestrator._active_investigations_count,
+                    max_simultaneous,
+                )
+                raise InvestigationConcurrencyException(
+                    f"Maximum simultaneous investigations ({max_simultaneous}) reached. Please retry shortly."
+                )
+            InvestigationOrchestrator._active_investigations_count += 1
+
+        try:
+            return await self._execute_investigation_lifecycle(dataset_id, question, plan)
+        finally:
+            with InvestigationOrchestrator._active_investigations_lock:
+                InvestigationOrchestrator._active_investigations_count = max(
+                    0, InvestigationOrchestrator._active_investigations_count - 1
+                )
+
+    async def _execute_investigation_lifecycle(
+        self,
+        dataset_id: str,
+        question: str,
+        plan: Optional[InvestigationPlan] = None,
+    ) -> InvestigationRecord:
+        start_wall_time = time.perf_counter()
         created_at = datetime.now(timezone.utc).isoformat()
         investigation_id = uuid.uuid4().hex
+        max_duration = self.settings.MAX_INVESTIGATION_DURATION_SECONDS
+        max_steps = self.settings.MAX_INVESTIGATION_STEPS
 
         # 1. Dataset existence verification
         metadata = self.metadata_store.get_metadata(dataset_id)
@@ -114,7 +153,13 @@ class InvestigationOrchestrator:
             if not val_res.valid:
                 raise InvestigationValidationException(f"Provided plan failed validation: {'; '.join(val_res.errors)}")
 
-        # 3. Initialize Running Investigation Record
+        # Enforce maximum steps per investigation
+        if len(plan.steps) > max_steps:
+            raise InvestigationValidationException(
+                f"Plan exceeds maximum allowed steps ({len(plan.steps)} > {max_steps})."
+            )
+
+        # 3. Initialize and persist Running Investigation Record
         initial_record = InvestigationRecord(
             investigation_id=investigation_id,
             dataset_id=dataset_id,
@@ -141,14 +186,41 @@ class InvestigationOrchestrator:
             self.investigation_store.save(initial_record)
             return initial_record
 
-        # 5. Step Execution Loop
+        # 5. Step Execution Loop with Total Duration Enforcement
         context_manager = ExecutionContextManager()
         step_records: List[StepExecutionRecord] = []
         evidence_list: List[EvidenceRecord] = []
         completed_step_ids: Set[str] = set()
         failed_step_ids: Set[str] = set()
+        timed_out = False
 
         for step in ordered_steps:
+            # Check elapsed duration against investigation timeout limit
+            elapsed = time.perf_counter() - start_wall_time
+            if elapsed >= max_duration:
+                logger.warning(
+                    "Investigation %s exceeded total allowed duration (%.2fs >= %.2fs). Aborting remaining steps.",
+                    investigation_id,
+                    elapsed,
+                    max_duration,
+                )
+                timed_out = True
+                timeout_rec = StepExecutionRecord(
+                    step_id=step.step_id,
+                    step_number=step.step_number,
+                    operation_type=step.operation_type,
+                    target_engine=step.target_engine,
+                    status=StepExecutionStatus.SKIPPED,
+                    parameters=step.parameters,
+                    started_at=datetime.now(timezone.utc).isoformat(),
+                    completed_at=datetime.now(timezone.utc).isoformat(),
+                    duration_ms=0.0,
+                    error_message=f"Investigation exceeded maximum allowed duration ({max_duration}s).",
+                )
+                step_records.append(timeout_rec)
+                failed_step_ids.add(step.step_id)
+                continue
+
             # Check if prerequisites succeeded
             if not DependencyResolver.can_step_execute(step, failed_step_ids, completed_step_ids):
                 logger.warning("Skipping step %s because a prerequisite failed", step.step_id)
@@ -194,6 +266,28 @@ class InvestigationOrchestrator:
             else:
                 failed_step_ids.add(step.step_id)
                 initial_record.warnings.append(f"Step '{step.step_id}' failed: {step_rec.error_message}")
+
+            # Persist intermediate state so long-running investigations are inspectable
+            interim_record = InvestigationRecord(
+                investigation_id=investigation_id,
+                dataset_id=dataset_id,
+                question=question,
+                status=InvestigationStatus.RUNNING,
+                created_at=created_at,
+                plan=plan,
+                step_records=list(step_records),
+                evidence=list(evidence_list),
+                findings=[],
+                report=None,
+                errors=list(initial_record.errors),
+                warnings=list(initial_record.warnings),
+            )
+            self.investigation_store.save(interim_record)
+
+        if timed_out:
+            initial_record.errors.append(
+                f"Investigation exceeded maximum allowed duration of {max_duration} seconds."
+            )
 
         # 6. Finding Generation & Verification
         candidate_findings = FindingGenerator.generate_findings(evidence_list)

@@ -248,6 +248,28 @@ class InvestigationExecutionException(AnalytIQException):
         )
 
 
+class InvestigationConcurrencyException(AnalytIQException):
+    """Raised when maximum simultaneous investigations limit is exceeded."""
+
+    def __init__(self, message: str = "Maximum simultaneous investigations limit reached. Please retry shortly."):
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="INVESTIGATION_CONCURRENCY_LIMIT_EXCEEDED",
+        )
+
+
+class InvestigationTimeoutException(AnalytIQException):
+    """Raised when investigation execution exceeds configured duration."""
+
+    def __init__(self, duration_seconds: float, limit_seconds: float):
+        super().__init__(
+            message=f"Investigation timed out after {duration_seconds:.1f} seconds (limit: {limit_seconds:.1f}s).",
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            code="INVESTIGATION_TIMEOUT",
+        )
+
+
 def setup_exception_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with FastAPI application."""
 

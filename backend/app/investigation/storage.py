@@ -3,6 +3,7 @@
 import json
 from abc import ABC, abstractmethod
 from pathlib import Path
+import threading
 from typing import List, Optional, Union
 
 from app.core.config import get_settings
@@ -47,12 +48,13 @@ class InvestigationStore(ABC):
 
 
 class LocalInvestigationStore(InvestigationStore):
-    """Atomic JSON file persistence for investigation records with path traversal protection."""
+    """Thread-safe, atomic JSON file persistence for investigation records with path traversal protection."""
 
     def __init__(self, base_dir: Union[str, Path, None] = None):
         settings = get_settings()
         self.base_dir = Path(base_dir or settings.INVESTIGATION_STORAGE_DIR).resolve()
         self.base_dir.mkdir(parents=True, exist_ok=True)
+        self._write_lock = threading.Lock()
 
     def _get_path(self, investigation_id: str) -> Path:
         target = (self.base_dir / f"{investigation_id}.json").resolve()
@@ -61,20 +63,24 @@ class LocalInvestigationStore(InvestigationStore):
         return target
 
     def save(self, record: InvestigationRecord) -> None:
-        """Atomically persist investigation record as JSON."""
+        """Atomically persist investigation record as JSON with thread synchronization."""
         target_path = self._get_path(record.investigation_id)
-        temp_path = target_path.with_suffix(".tmp")
+        temp_path = target_path.with_name(f"{target_path.stem}_{threading.get_ident()}.tmp")
 
-        try:
-            with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(record.model_dump(), f, indent=2, ensure_ascii=False)
-            temp_path.replace(target_path)
-            logger.info("Persisted investigation %s (status: %s)", record.investigation_id, record.status)
-        except Exception as e:
-            if temp_path.exists():
-                temp_path.unlink()
-            logger.error("Failed to persist investigation %s: %s", record.investigation_id, e)
-            raise IOError(f"Could not save investigation record: {e}") from e
+        with self._write_lock:
+            try:
+                with open(temp_path, "w", encoding="utf-8") as f:
+                    json.dump(record.model_dump(), f, indent=2, ensure_ascii=False)
+                temp_path.replace(target_path)
+                logger.info("Persisted investigation %s (status: %s)", record.investigation_id, record.status)
+            except Exception as e:
+                if temp_path.exists():
+                    try:
+                        temp_path.unlink()
+                    except Exception:
+                        pass
+                logger.error("Failed to persist investigation %s: %s", record.investigation_id, e)
+                raise IOError(f"Could not save investigation record: {e}") from e
 
     def get(self, investigation_id: str) -> Optional[InvestigationRecord]:
         """Retrieve investigation record from storage."""

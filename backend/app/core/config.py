@@ -150,6 +150,12 @@ class Settings(BaseSettings):
         default=120.0,
         description="Maximum execution duration in seconds for an investigation",
     )
+    MAX_SIMULTANEOUS_INVESTIGATIONS: int = Field(
+        default=5,
+        ge=1,
+        le=50,
+        description="Maximum concurrent investigations executed simultaneously on server",
+    )
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

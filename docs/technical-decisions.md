@@ -328,3 +328,28 @@
   - If Groq is reachable and enabled, it synthesizes an executive summary strictly grounded in the verified findings.
   - If Groq is unavailable, disabled, or fails to parse, `ReportBuilder` falls back immediately to a deterministic templated executive summary. All metrics, findings, and evidence remain identical.
 - **Trade-off**: Offline executive summaries are concise and templated, but 100% reliable and zero-latency.
+
+---
+
+## 27. LLM Report Narrative Verification & Anti-Hallucination Guard (Sprint 5 Closure)
+
+- **Decision**: All LLM-generated narrative executive summaries are deterministically audited by `NarrativeValidator` before inclusion in reports. Narratives must explicitly cite existing finding IDs in square brackets (e.g. `[finding_id]`), must not introduce invented numbers or altered percentages, must not invent unverified finding IDs, and must not assert causal relationships for observational/correlational findings.
+- **Context**: LLMs tend to round numbers, extrapolate speculative causal mechanisms, or invent plausible-sounding numerical details.
+- **Rationale**:
+  - `NarrativeValidator` extracts all numerical tokens and referenced finding IDs.
+  - Verification boundary: Validates that referenced IDs exist in the verified findings list, that all numerical tokens appear verbatim in the referenced finding text, and that causal phrasing is absent for correlational metrics.
+  - If validation fails on any point, the generated narrative is discarded immediately, falling back to deterministic templated summaries.
+- **Trade-off**: Slightly stricter requirement for prompt compliance from the LLM, but eliminates hallucinated figures from executive reports.
+
+---
+
+## 28. Resource Governance, Concurrency & Cancellation Scope (Sprint 5 Closure)
+
+- **Decision**: In-process resource governance with hard caps on investigation steps (`MAX_INVESTIGATION_STEPS = 10`), total investigation execution duration (`MAX_INVESTIGATION_DURATION_SECONDS = 120.0`), and simultaneous investigations concurrency ceiling (`MAX_SIMULTANEOUS_INVESTIGATIONS = 5`). In the current synchronous request-response execution architecture, asynchronous in-flight cancellation is explicitly documented as unsupported to avoid fake status reporting.
+- **Context**: Unconstrained multi-step investigations or concurrent queries could exhaust server CPU, memory, or worker threads.
+- **Rationale**:
+  - Concurrency limiting: Global thread-synchronized counter rejects excess simultaneous investigations with HTTP 429 (`INVESTIGATION_CONCURRENCY_LIMIT_EXCEEDED`), preventing resource exhaustion without requiring external message brokers (Redis/Celery).
+  - Wall-clock budget: The step execution loop checks elapsed time against `MAX_INVESTIGATION_DURATION_SECONDS`. If exceeded, remaining steps are safely skipped with an explicit duration notice, returning partial results and findings.
+  - Step limits: Plans with more than 10 steps are rejected upfront at validation boundary.
+  - Cancellation limitation: In the current synchronous execution model, client requests wait for investigation completion. Introducing a mock `cancelled` status without true asynchronous worker process preemption would violate engineering honesty. Cancellation is therefore documented as unsupported until asynchronous job queue architecture is established.
+- **Trade-off**: Investigations run synchronously within HTTP request scopes; asynchronous job backgrounding is deferred to future architecture.

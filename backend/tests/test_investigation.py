@@ -1,5 +1,6 @@
 """Comprehensive unit and API tests for Sprint 5: Autonomous Investigation & Verification."""
 
+from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
@@ -678,3 +679,437 @@ def test_investigation_report_fallback_when_llm_unavailable():
     assert report.investigation_id == "inv_fallback"
     assert "Revenue decreased by 15%" in report.executive_summary
     assert len(report.key_findings) == 1
+
+
+# ==============================================================================
+# Sprint 5 Closure Corrections Regression Tests
+# ==============================================================================
+
+def test_narrative_validator_invented_numerical_claim():
+    """Verify narrative validator rejects invented numbers and falls back."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_test_1",
+        title="Revenue decreased by 15%",
+        description="Value decreased from 100 to 85 in September 2026.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    # Narrative invents "42%" or "$50,000" which does not appear in finding f_test_1
+    bad_narrative = "Revenue decreased by 42% according to finding [f_test_1]."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=bad_narrative,
+        referenced_ids=["f_test_1"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("invented or altered numerical claim" in e for e in errors)
+
+
+def test_narrative_validator_altered_percentage():
+    """Verify narrative validator rejects altered percentages."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_test_2",
+        title="Revenue dropped by 15.5%",
+        description="Revenue dropped from 200 to 169 (15.5%).",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    # Narrative alters 15.5% to 15.0%
+    bad_narrative = "Revenue dropped by 15.0% as shown in [f_test_2]."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=bad_narrative,
+        referenced_ids=["f_test_2"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("invented or altered numerical claim" in e for e in errors)
+
+
+def test_narrative_validator_nonexistent_finding_id():
+    """Verify narrative validator rejects nonexistent finding IDs."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_valid_1",
+        title="Summary metrics",
+        description="Total observations: 100.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    bad_narrative = "Based on [f_ghost_999], metrics show 100 observations."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=bad_narrative,
+        referenced_ids=["f_ghost_999"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("nonexistent or unverified finding ID" in e for e in errors)
+
+
+def test_narrative_validator_unsupported_causal_statement():
+    """Verify narrative validator rejects causal claims on correlational findings."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_corr_1",
+        title="Marketing spend correlates with revenue",
+        description="Computed Pearson correlation r = 0.85 (sample size = 100).",
+        category=FindingCategory.STATISTICAL_RELATIONSHIP,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["marketing_spend", "revenue"],
+        confidence_score=0.9,
+        limitations=["Non-causal statistical correlation."],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    # Narrative claims marketing spend "drove" or "caused" revenue growth
+    bad_narrative = "Marketing spend caused higher revenue with r = 0.85 in [f_corr_1]."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=bad_narrative,
+        referenced_ids=["f_corr_1"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("unsupported causal assertions" in e for e in errors)
+
+
+def test_narrative_validator_accepts_valid_grounded_narrative():
+    """Verify narrative validator accepts faithful, accurate narrative."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_grounded_1",
+        title="Revenue decreased by 15%",
+        description="Value decreased from 100 to 85 in September 2026.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    valid_narrative = "According to [f_grounded_1], revenue decreased by 15% from 100 to 85 in September 2026."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=valid_narrative,
+        referenced_ids=["f_grounded_1"],
+        verified_findings=[finding],
+    )
+    assert valid
+    assert len(errors) == 0
+
+
+def test_investigation_concurrency_limit_enforced(client: TestClient, sample_dataset: str, monkeypatch):
+    """Verify maximum simultaneous investigations concurrency limit returns HTTP 429."""
+    from app.investigation.orchestrator import InvestigationOrchestrator
+
+    # Temporarily set max simultaneous to 1
+    monkeypatch.setattr(InvestigationOrchestrator, "_active_investigations_count", 5)
+
+    res = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Concurrency test query"},
+    )
+    assert res.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    assert res.json()["error"]["code"] == "INVESTIGATION_CONCURRENCY_LIMIT_EXCEEDED"
+
+    # Reset counter
+    monkeypatch.setattr(InvestigationOrchestrator, "_active_investigations_count", 0)
+
+
+def test_investigation_total_duration_timeout_enforced(client: TestClient, sample_dataset: str, monkeypatch):
+    """Verify total duration timeout aborts remaining steps."""
+    plan = {
+        "plan_id": "p_timeout_test",
+        "dataset_id": sample_dataset,
+        "original_question": "Timeout test",
+        "intent": "aggregation",
+        "confidence": 0.9,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": ["aggregate"],
+        "required_execution_engines": ["duckdb"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "step_1",
+                "description": "Step 1 aggregate",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "sum", "column": "revenue", "group_by": ["category"]},
+                "depends_on": [],
+                "expected_output": "Out1",
+            },
+            {
+                "step_number": 2,
+                "step_id": "step_2",
+                "description": "Step 2 aggregate after timeout",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "count"},
+                "depends_on": [],
+                "expected_output": "Out2",
+            },
+        ],
+        "expected_outputs": [],
+        "assumptions": [],
+        "warnings": [],
+        "limitations": [],
+    }
+
+    from app.main import app
+    from app.api.v1.endpoints.investigations import get_investigation_orchestrator
+
+    # Update timeout setting on existing isolated orchestrator
+    isolated_orchestrator = app.dependency_overrides[get_investigation_orchestrator]()
+    original_duration = isolated_orchestrator.settings.MAX_INVESTIGATION_DURATION_SECONDS
+    isolated_orchestrator.settings.MAX_INVESTIGATION_DURATION_SECONDS = 0.00001
+
+    try:
+        res = client.post(
+            f"/api/v1/datasets/{sample_dataset}/investigations",
+            json={"question": "Timeout test", "plan": plan},
+        )
+        assert res.status_code == status.HTTP_201_CREATED
+        data = res.json()["investigation"]
+        step_records = {s["step_id"]: s for s in data["step_records"]}
+        # At least step 2 is skipped due to duration limit
+        assert step_records["step_2"]["status"] == "skipped"
+        assert "exceeded maximum allowed duration" in step_records["step_2"]["error_message"]
+    finally:
+        isolated_orchestrator.settings.MAX_INVESTIGATION_DURATION_SECONDS = original_duration
+
+
+def test_execution_dispatcher_all_operations_coverage(client: TestClient, sample_dataset: str):
+    """Integration test verifying every supported analytical & ML operation through the dispatcher pipeline."""
+    plan = {
+        "plan_id": "p_all_ops",
+        "dataset_id": sample_dataset,
+        "original_question": "Comprehensive analytical & ML investigation",
+        "intent": "exploratory_analysis",
+        "confidence": 0.95,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+            {"user_term": "cost", "mapped_column": "cost", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["cost"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "order_date", "mapped_column": "order_date", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["order_date"]},
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": [
+            "aggregate", "filter", "time_series", "compare", "correlate", "rank", "detect_anomalies", "cluster"
+        ],
+        "required_execution_engines": ["duckdb", "scipy", "scikit-learn"],
+        "steps": [
+            # 1. Aggregate
+            {
+                "step_number": 1,
+                "step_id": "step_agg",
+                "description": "Aggregate sum of revenue",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "sum", "column": "revenue", "group_by": ["category"]},
+                "depends_on": [],
+                "expected_output": "Sum by category",
+            },
+            # 2. Filter (dependent on step 1 context)
+            {
+                "step_number": 2,
+                "step_id": "step_filt",
+                "description": "Filter high revenue",
+                "operation_type": "filter",
+                "target_engine": "duckdb",
+                "parameters": {"column": "revenue", "operator": "greater_than", "value": 50},
+                "depends_on": ["step_agg"],
+                "expected_output": "Rows with revenue > 50",
+            },
+            # 3. Time-Series
+            {
+                "step_number": 3,
+                "step_id": "step_ts",
+                "description": "Monthly time-series",
+                "operation_type": "time_series",
+                "target_engine": "duckdb",
+                "parameters": {"date_column": "order_date", "interval": "monthly", "metric_column": "revenue"},
+                "depends_on": [],
+                "expected_output": "Monthly revenue",
+            },
+            # 4. Compare
+            {
+                "step_number": 4,
+                "step_id": "step_comp",
+                "description": "Compare revenue across categories",
+                "operation_type": "compare",
+                "target_engine": "duckdb",
+                "parameters": {"metric_column": "revenue", "group_column": "category"},
+                "depends_on": [],
+                "expected_output": "Cohort stats",
+            },
+            # 5. Correlate
+            {
+                "step_number": 5,
+                "step_id": "step_corr",
+                "description": "Correlate revenue and cost",
+                "operation_type": "correlate",
+                "target_engine": "scipy",
+                "parameters": {"x_column": "revenue", "y_column": "cost", "method": "pearson"},
+                "depends_on": [],
+                "expected_output": "Pearson correlation",
+            },
+            # 6. Rank
+            {
+                "step_number": 6,
+                "step_id": "step_rank",
+                "description": "Rank categories by revenue",
+                "operation_type": "rank",
+                "target_engine": "duckdb",
+                "parameters": {"order_by": "revenue", "direction": "desc", "top_n": 3},
+                "depends_on": [],
+                "expected_output": "Top categories",
+            },
+            # 7. Anomaly Detection
+            {
+                "step_number": 7,
+                "step_id": "step_anom",
+                "description": "Detect outliers",
+                "operation_type": "detect_anomalies",
+                "target_engine": "scikit-learn",
+                "parameters": {"algorithm": "isolation_forest", "features": ["revenue", "cost"], "contamination": 0.1},
+                "depends_on": [],
+                "expected_output": "Outliers",
+            },
+            # 8. Clustering
+            {
+                "step_number": 8,
+                "step_id": "step_clust",
+                "description": "Cluster customers/orders",
+                "operation_type": "cluster",
+                "target_engine": "scikit-learn",
+                "parameters": {"algorithm": "kmeans", "features": ["revenue", "cost"], "k": 2},
+                "depends_on": [],
+                "expected_output": "KMeans clusters",
+            },
+        ],
+        "expected_outputs": [],
+        "assumptions": [],
+        "warnings": [],
+        "limitations": [],
+    }
+
+    res = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Run all 8 operations", "plan": plan},
+    )
+    assert res.status_code == status.HTTP_201_CREATED
+    data = res.json()["investigation"]
+    assert data["status"] == "completed"
+
+    step_records = {s["step_id"]: s for s in data["step_records"]}
+    for step_id in ["step_agg", "step_filt", "step_ts", "step_comp", "step_corr", "step_rank", "step_anom", "step_clust"]:
+        assert step_records[step_id]["status"] == "completed"
+
+    # Verify evidence records exist for operations
+    assert len(data["evidence"]) >= 7
+    # Verify findings were generated & verified
+    assert len(data["findings"]) >= 5
+    # Verify report is populated
+    assert data["report"] is not None
+    assert len(data["report"]["key_findings"]) >= 5
+
+
+def test_investigation_persistence_and_lifecycle_consistency(tmp_path):
+    """Verify intermediate and final persistence, survivability across restarts, and concurrent writes."""
+    import concurrent.futures
+
+    store_dir = tmp_path / "investigations_concurrency"
+    store = LocalInvestigationStore(base_dir=store_dir)
+
+    plan = InvestigationPlan(
+        plan_id="p_persist",
+        dataset_id="ds_persist",
+        original_question="Persistence test",
+        intent=IntentCategory.AGGREGATION,
+        confidence=1.0,
+        steps=[],
+    )
+
+    rec = InvestigationRecord(
+        investigation_id="inv_persist_1",
+        dataset_id="ds_persist",
+        question="Persistence test",
+        status=InvestigationStatus.RUNNING,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        plan=plan,
+        step_records=[],
+        evidence=[],
+        findings=[],
+        report=None,
+        errors=[],
+        warnings=[],
+    )
+
+    # 1. Save running
+    store.save(rec)
+    loaded = store.get("inv_persist_1")
+    assert loaded is not None
+    assert loaded.status == InvestigationStatus.RUNNING
+
+    # 2. Simulate concurrent updates to the same or different records
+    def write_worker(idx: int):
+        worker_rec = InvestigationRecord(
+            investigation_id=f"inv_concurrent_{idx}",
+            dataset_id="ds_persist",
+            question=f"Concurrent test {idx}",
+            status=InvestigationStatus.COMPLETED,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            completed_at=datetime.now(timezone.utc).isoformat(),
+            plan=plan,
+            step_records=[],
+            evidence=[],
+            findings=[],
+            report=None,
+            errors=[],
+            warnings=[],
+        )
+        store.save(worker_rec)
+        return worker_rec.investigation_id
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        futures = [pool.submit(write_worker, i) for i in range(10)]
+        results = [f.result() for f in futures]
+
+    assert len(results) == 10
+
+    # 3. Simulate backend restart with a fresh store instance pointing to same directory
+    restarted_store = LocalInvestigationStore(base_dir=store_dir)
+    all_recs = restarted_store.list_all()
+    assert len(all_recs) == 11  # 1 initial + 10 concurrent
+    for r in results:
+        assert restarted_store.get(r) is not None
