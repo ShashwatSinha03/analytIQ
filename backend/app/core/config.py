@@ -109,7 +109,7 @@ class Settings(BaseSettings):
         description="Groq API key for hosted LLM inference",
     )
     GROQ_MODEL: str = Field(
-        default="llama-3.3-70b-versatile",
+        default="openai/gpt-oss-120b",
         description="Model identifier for Groq LLM inference",
     )
     GROQ_BASE_URL: str = Field(
