@@ -1,0 +1,286 @@
+order_id,order_date,customer_segment,product_category,region,revenue,discount_percent,units_sold,shipping_cost,customer_satisfaction,payment_status
+ORD-10001,2025-11-24,Enterprise,Cloud Infrastructure,APAC,7564.95,0.0,33,104.27,2.7,Pending
+ORD-10002,2025-01-17,Enterprise,Cloud Infrastructure,EMEA,7762.45,0.0,31,98.11,4.3,Pending
+ORD-10003,2025-04-23,Consumer,Security Ops,North America,7458.47,0.1,22,72.78,4.4,Completed
+ORD-10004,2025-02-17,Consumer,Cloud Infrastructure,APAC,11857.85,0.0,46,137.3,4.9,Pending
+ORD-10005,2025-02-10,SMB,Security Ops,EMEA,2763.99,0.05,10,47.73,4.6,Completed
+ORD-10006,2025-07-14,SMB,Analytics Tooling,APAC,2537.18,0.05,22,76.7,4.2,Completed
+ORD-10007,2025-11-08,Mid-Market,AI Copilot,EMEA,10582.93,0.2,61,169.7,4.4,Completed
+ORD-10008,2025-04-28,Enterprise,Security Ops,LATAM,10020.75,0.2,36,113.76,4.1,Pending
+ORD-10009,2025-11-26,Consumer,AI Copilot,APAC,3160.04,0.2,19,67.89,3.6,Failed
+ORD-10010,2025-07-24,SMB,AI Copilot,EMEA,12036.54,0.0,67,191.11,2.9,Refunded
+ORD-10011,2025-08-05,Enterprise,Analytics Tooling,LATAM,10753.11,0.2,78,212.51,4.9,Refunded
+ORD-10012,2025-02-28,SMB,Security Ops,North America,12235.76,0.15,39,112.53,4.3,Failed
+ORD-10013,2025-04-02,Enterprise,Security Ops,EMEA,6465.81,0.05,21,72.89,3.8,Completed
+ORD-10014,2025-11-03,SMB,Analytics Tooling,North America,2167.16,0.1,16,57.39,3.9,Completed
+ORD-10015,2025-02-13,Consumer,Cloud Infrastructure,EMEA,4715.66,0.2,18,61.65,4.0,Completed
+ORD-10016,2025-10-04,Mid-Market,Security Ops,LATAM,15388.82,0.2,49,142.01,2.7,Completed
+ORD-10017,2025-10-29,Mid-Market,AI Copilot,North America,2103.46,0.0,11,44.79,4.6,Completed
+ORD-10018,2025-09-21,Mid-Market,Security Ops,LATAM,9389.23,0.2,29,93.26,3.7,Pending
+ORD-10019,2025-04-08,Enterprise,Cloud Infrastructure,LATAM,11480.61,0.15,47,141.14,,Refunded
+ORD-10020,2025-11-27,Enterprise,Cloud Infrastructure,LATAM,12264.5,0.0,45,129.99,3.6,Pending
+ORD-10021,2025-04-04,SMB,Analytics Tooling,EMEA,1297.48,0.2,11,43.48,3.9,Completed
+ORD-10022,2025-02-17,Mid-Market,AI Copilot,LATAM,11455.57,0.15,64,184.02,2.5,Pending
+ORD-10023,2025-05-16,Consumer,Security Ops,LATAM,24494.39,0.15,73,199.05,4.9,Failed
+ORD-10024,2025-10-05,Enterprise,Security Ops,North America,2624.65,0.2,8,44.19,2.6,Failed
+ORD-10025,2025-02-11,Mid-Market,Cloud Infrastructure,North America,7769.06,0.2,32,97.46,4.0,Pending
+ORD-10026,2025-12-03,SMB,Security Ops,EMEA,12386.38,0.15,42,121.31,3.6,Completed
+ORD-10027,2025-01-05,Consumer,Cloud Infrastructure,North America,15994.06,0.1,70,191.32,2.7,Completed
+ORD-10028,2025-07-09,SMB,AI Copilot,LATAM,13560.37,0.2,71,202.34,3.8,Refunded
+ORD-10029,2025-10-11,SMB,Cloud Infrastructure,EMEA,7740.5,0.0,35,109.92,3.2,Completed
+ORD-10030,2025-06-25,Mid-Market,Security Ops,LATAM,12203.02,0.0,34,100.92,3.2,Completed
+ORD-10031,2025-06-20,Mid-Market,Security Ops,EMEA,18847.76,0.15,58,165.61,4.9,Refunded
+ORD-10032,2025-03-18,Enterprise,Security Ops,EMEA,16201.38,0.1,57,161.15,4.9,Completed
+ORD-10033,2025-07-03,Mid-Market,AI Copilot,North America,9170.94,0.15,47,142.24,4.8,Completed
+ORD-10034,2025-03-25,Mid-Market,Analytics Tooling,North America,3084.39,0.1,24,82.82,4.2,Refunded
+ORD-10035,2025-05-08,SMB,AI Copilot,North America,10004.85,0.15,50,142.22,3.7,Completed
+ORD-10036,2025-04-27,Mid-Market,Cloud Infrastructure,EMEA,12567.34,0.0,53,157.17,4.1,Pending
+ORD-10037,2025-12-14,SMB,Cloud Infrastructure,North America,7906.24,0.1,35,102.88,3.4,Completed
+ORD-10038,2025-08-12,Enterprise,Analytics Tooling,EMEA,3522.33,0.15,34,100.02,3.8,Refunded
+ORD-10039,2025-12-10,Mid-Market,Security Ops,LATAM,3630.92,0.1,10,46.23,2.8,Completed
+ORD-10040,2025-09-17,SMB,Analytics Tooling,APAC,6736.27,0.2,53,148.77,4.9,Refunded
+ORD-10041,2025-03-31,SMB,Analytics Tooling,North America,4493.16,0.15,40,122.86,3.3,Pending
+ORD-10042,2025-08-15,Mid-Market,Analytics Tooling,EMEA,1346.6,0.2,12,48.35,4.4,Refunded
+ORD-10043,2025-06-08,Mid-Market,AI Copilot,EMEA,777.48,0.15,5,33.61,3.6,Refunded
+ORD-10044,2025-10-22,Mid-Market,Analytics Tooling,LATAM,5871.52,0.0,53,156.43,4.7,Pending
+ORD-10045,2025-04-23,Mid-Market,Analytics Tooling,North America,8100.89,0.0,73,202.06,4.2,Failed
+ORD-10046,2025-11-01,SMB,Analytics Tooling,LATAM,8499.81,0.05,72,202.44,3.1,Completed
+ORD-10047,2025-11-23,SMB,Analytics Tooling,EMEA,4359.91,0.1,37,109.84,4.7,Completed
+ORD-10048,2025-03-12,Mid-Market,AI Copilot,LATAM,4014.08,0.0,21,71.65,3.7,Completed
+ORD-10049,2025-04-16,Consumer,Analytics Tooling,North America,8677.03,0.0,75,211.93,3.5,Pending
+ORD-10050,2025-10-03,Mid-Market,Analytics Tooling,EMEA,4236.84,0.0,36,108.89,4.5,Refunded
+ORD-10051,2025-03-26,Consumer,AI Copilot,North America,9618.03,0.0,52,145.84,4.7,Completed
+ORD-10052,2025-01-26,SMB,Analytics Tooling,APAC,3432.71,0.1,29,95.11,4.4,Pending
+ORD-10053,2025-05-10,Enterprise,Analytics Tooling,North America,7375.13,0.1,71,194.74,4.9,Completed
+ORD-10054,2025-01-16,Mid-Market,AI Copilot,North America,3483.51,0.15,21,74.19,3.0,Refunded
+ORD-10055,2025-05-12,SMB,AI Copilot,North America,4512.09,0.0,22,75.79,3.9,Pending
+ORD-10056,2025-07-23,Mid-Market,Cloud Infrastructure,EMEA,3971.84,0.1,15,61.0,2.8,Failed
+ORD-10057,2025-01-22,SMB,Analytics Tooling,APAC,1202.15,0.1,10,40.13,3.7,Pending
+ORD-10058,2025-07-05,Consumer,AI Copilot,LATAM,4623.0,0.1,24,81.16,4.4,Pending
+ORD-10059,2025-08-12,SMB,Security Ops,EMEA,3884.1,0.15,13,49.94,4.0,Pending
+ORD-10060,2025-06-22,Enterprise,Analytics Tooling,APAC,2988.79,0.1,25,85.48,4.7,Refunded
+ORD-10061,2025-05-22,Enterprise,AI Copilot,North America,6140.29,0.15,32,100.55,3.7,Refunded
+ORD-10062,2025-09-09,Consumer,Cloud Infrastructure,North America,8935.67,0.05,39,115.56,3.7,Failed
+ORD-10063,2025-06-26,Consumer,Security Ops,APAC,17880.48,0.1,60,167.31,3.3,Refunded
+ORD-10064,2025-10-02,Mid-Market,AI Copilot,EMEA,10579.65,0.2,63,182.27,3.2,Completed
+ORD-10065,2025-04-10,SMB,AI Copilot,APAC,4063.74,0.2,24,76.27,,Completed
+ORD-10066,2025-10-11,SMB,AI Copilot,LATAM,3001.9,0.2,15,55.34,3.4,Completed
+ORD-10067,2025-05-10,Consumer,Cloud Infrastructure,North America,13217.19,0.2,53,153.79,,Completed
+ORD-10068,2025-10-16,SMB,Cloud Infrastructure,EMEA,4324.04,0.15,17,63.56,3.1,Failed
+ORD-10069,2025-07-14,Consumer,Analytics Tooling,APAC,10598.37,0.1,77,213.19,4.9,Completed
+ORD-10070,2025-04-17,Mid-Market,Security Ops,North America,6490.6,0.2,22,70.75,,Pending
+ORD-10071,2025-12-19,Consumer,Security Ops,North America,9289.4,0.1,31,99.53,4.2,Completed
+ORD-10072,2025-11-17,Mid-Market,Analytics Tooling,North America,7816.61,0.05,71,201.58,2.7,Completed
+ORD-10073,2025-06-07,SMB,Analytics Tooling,North America,7734.34,0.15,61,176.93,3.7,Completed
+ORD-10074,2025-11-03,Enterprise,Analytics Tooling,APAC,8770.05,0.0,79,214.79,4.7,Failed
+ORD-10075,2025-01-11,SMB,Cloud Infrastructure,EMEA,15588.18,0.15,62,179.16,4.0,Refunded
+ORD-10076,2025-09-09,Enterprise,Analytics Tooling,APAC,6155.95,0.0,54,158.58,4.2,Completed
+ORD-10077,2025-12-06,Consumer,Cloud Infrastructure,LATAM,3069.15,0.1,13,48.66,4.7,Completed
+ORD-10078,2025-12-03,Consumer,Analytics Tooling,North America,3137.26,0.2,26,87.56,4.4,Completed
+ORD-10079,2025-05-17,Mid-Market,Security Ops,LATAM,18154.04,0.2,64,182.99,3.3,Completed
+ORD-10080,2025-10-10,Consumer,Cloud Infrastructure,EMEA,3953.74,0.0,16,61.48,4.8,Completed
+ORD-10081,2025-09-18,SMB,Analytics Tooling,LATAM,6868.01,0.2,62,171.45,4.0,Refunded
+ORD-10082,2025-03-11,Enterprise,Security Ops,LATAM,16275.95,0.2,45,130.17,,Refunded
+ORD-10083,2025-06-02,Consumer,AI Copilot,LATAM,12540.81,0.1,70,195.52,3.6,Completed
+ORD-10084,2025-04-07,Mid-Market,Analytics Tooling,EMEA,5592.85,0.15,54,157.05,3.5,Refunded
+ORD-10085,2025-11-30,Mid-Market,Analytics Tooling,North America,2161.48,0.2,18,63.32,4.6,Completed
+ORD-10086,2025-09-27,Consumer,Cloud Infrastructure,EMEA,15002.28,0.05,54,150.75,3.2,Failed
+ORD-10087,2025-12-21,Consumer,Cloud Infrastructure,APAC,16870.05,0.1,70,196.27,3.7,Failed
+ORD-10088,2025-01-19,Enterprise,AI Copilot,APAC,5993.09,0.15,31,102.28,4.3,Completed
+ORD-10089,2025-08-16,Mid-Market,Security Ops,North America,2121.98,0.0,7,35.43,2.9,Failed
+ORD-10090,2025-07-30,Mid-Market,AI Copilot,EMEA,2230.95,0.15,12,51.2,4.8,Completed
+ORD-10091,2025-04-29,Consumer,Security Ops,LATAM,11424.57,0.15,34,109.01,2.9,Pending
+ORD-10092,2025-06-26,SMB,Analytics Tooling,APAC,7945.86,0.05,60,174.99,2.8,Pending
+ORD-10093,2025-10-20,SMB,Security Ops,APAC,1463.53,0.15,4,27.74,4.2,Refunded
+ORD-10094,2025-01-26,Consumer,Security Ops,EMEA,27569.85,0.05,79,218.87,4.2,Refunded
+ORD-10095,2025-12-04,Mid-Market,Cloud Infrastructure,North America,11137.48,0.0,41,123.3,2.7,Completed
+ORD-10096,2025-06-17,Consumer,AI Copilot,EMEA,3518.49,0.1,18,65.31,4.6,Completed
+ORD-10097,2025-09-04,SMB,Security Ops,North America,22230.7,0.05,61,175.04,4.2,Refunded
+ORD-10098,2025-07-23,SMB,Cloud Infrastructure,LATAM,697.0,0.0,3,27.05,4.2,Failed
+ORD-10099,2025-07-15,SMB,Cloud Infrastructure,EMEA,13291.36,0.2,62,173.28,4.1,Refunded
+ORD-10100,2025-08-26,SMB,Analytics Tooling,North America,1969.02,0.0,19,65.54,2.7,Failed
+ORD-10101,2025-03-11,Consumer,Analytics Tooling,APAC,8313.29,0.05,71,201.35,4.6,Failed
+ORD-10102,2025-07-28,SMB,Cloud Infrastructure,APAC,7126.86,0.05,29,96.05,4.2,Failed
+ORD-10103,2025-11-27,SMB,Cloud Infrastructure,LATAM,8389.22,0.0,37,116.99,2.7,Completed
+ORD-10104,2025-11-25,Enterprise,Cloud Infrastructure,APAC,9459.83,0.2,33,99.55,3.9,Failed
+ORD-10105,2025-04-21,Mid-Market,Security Ops,EMEA,21237.23,0.05,78,219.88,4.5,Completed
+ORD-10106,2025-12-05,Enterprise,AI Copilot,North America,9195.98,0.05,47,138.39,,Completed
+ORD-10107,2025-01-27,Mid-Market,Analytics Tooling,North America,1191.45,0.1,10,45.13,3.8,Failed
+ORD-10108,2025-01-23,SMB,Analytics Tooling,North America,1241.54,0.15,9,41.76,4.3,Pending
+ORD-10109,2025-02-07,Enterprise,Security Ops,EMEA,2841.14,0.2,10,46.33,3.3,Failed
+ORD-10110,2025-09-29,SMB,Analytics Tooling,LATAM,1827.72,0.0,14,58.53,4.4,Refunded
+ORD-10111,2025-04-21,Consumer,Analytics Tooling,EMEA,6166.88,0.15,54,153.99,3.3,Completed
+ORD-10112,2025-12-07,SMB,Security Ops,EMEA,17263.58,0.0,62,170.93,4.3,Completed
+ORD-10113,2025-10-12,Enterprise,Security Ops,North America,16521.05,0.15,54,158.68,4.9,Failed
+ORD-10114,2025-06-09,SMB,Cloud Infrastructure,EMEA,5496.86,0.05,21,75.97,3.9,Completed
+ORD-10115,2025-05-23,Mid-Market,Analytics Tooling,North America,10700.32,0.1,79,212.79,4.4,Completed
+ORD-10116,2025-06-29,Enterprise,AI Copilot,EMEA,13948.75,0.0,74,201.42,2.6,Refunded
+ORD-10117,2025-09-29,Mid-Market,Analytics Tooling,LATAM,6856.34,0.1,60,168.12,4.9,Failed
+ORD-10118,2025-02-13,Enterprise,AI Copilot,EMEA,1515.15,0.1,8,39.43,4.0,Pending
+ORD-10119,2025-05-20,Mid-Market,Cloud Infrastructure,APAC,12586.55,0.2,57,162.37,2.6,Pending
+ORD-10120,2025-11-03,Enterprise,Cloud Infrastructure,EMEA,11335.97,0.05,40,122.64,2.8,Pending
+ORD-10121,2025-08-09,Mid-Market,AI Copilot,LATAM,13369.88,0.2,70,195.59,3.4,Pending
+ORD-10122,2025-01-22,Consumer,Cloud Infrastructure,LATAM,3048.74,0.2,11,46.79,4.1,Completed
+ORD-10123,2025-02-28,Consumer,Cloud Infrastructure,APAC,6269.78,0.2,23,77.1,3.4,Pending
+ORD-10124,2025-02-24,Mid-Market,Analytics Tooling,LATAM,7233.36,0.1,69,194.96,4.4,Completed
+ORD-10125,2025-09-19,Enterprise,AI Copilot,APAC,8844.81,0.05,46,132.36,3.0,Failed
+ORD-10126,2025-03-20,Enterprise,AI Copilot,LATAM,11818.14,0.2,61,171.99,3.9,Refunded
+ORD-10127,2025-11-16,SMB,Security Ops,EMEA,16156.22,0.15,58,166.31,4.0,Completed
+ORD-10128,2025-09-17,Enterprise,Security Ops,LATAM,16261.01,0.1,59,170.82,4.7,Completed
+ORD-10129,2025-11-11,Consumer,Analytics Tooling,North America,7948.82,0.2,59,169.02,3.7,Completed
+ORD-10130,2025-02-01,Consumer,Cloud Infrastructure,APAC,3004.09,0.05,12,45.39,5.0,Failed
+ORD-10131,2025-09-25,Mid-Market,Security Ops,APAC,11749.3,0.1,38,116.79,,Refunded
+ORD-10132,2025-11-28,SMB,Cloud Infrastructure,APAC,3560.86,0.15,14,52.84,4.1,Failed
+ORD-10133,2025-03-18,SMB,Cloud Infrastructure,EMEA,10845.3,0.15,46,131.29,2.7,Failed
+ORD-10134,2025-07-12,SMB,AI Copilot,North America,10105.67,0.0,56,158.63,3.0,Pending
+ORD-10135,2025-04-09,Mid-Market,AI Copilot,EMEA,1858.7,0.0,11,47.58,4.3,Failed
+ORD-10136,2025-01-20,SMB,AI Copilot,LATAM,3396.99,0.2,21,75.59,3.6,Pending
+ORD-10137,2025-07-06,Mid-Market,Analytics Tooling,APAC,6515.02,0.05,59,165.59,3.7,Completed
+ORD-10138,2025-07-08,Consumer,Analytics Tooling,APAC,6005.23,0.15,50,149.66,4.5,Completed
+ORD-10139,2025-05-09,Enterprise,Analytics Tooling,APAC,9765.69,0.2,72,203.51,4.4,Completed
+ORD-10140,2025-08-19,Mid-Market,Analytics Tooling,North America,3942.04,0.1,30,99.3,3.5,Completed
+ORD-10141,2025-05-01,Consumer,Cloud Infrastructure,APAC,6438.42,0.0,30,98.39,4.5,Completed
+ORD-10142,2025-01-20,SMB,Analytics Tooling,EMEA,7325.28,0.0,62,179.06,,Completed
+ORD-10143,2025-03-18,Consumer,Cloud Infrastructure,APAC,7522.76,0.0,32,97.38,4.1,Completed
+ORD-10144,2025-02-26,Consumer,Cloud Infrastructure,EMEA,4686.91,0.0,20,71.15,3.5,Refunded
+ORD-10145,2025-12-09,Enterprise,Security Ops,North America,22372.0,0.2,69,193.04,3.7,Refunded
+ORD-10146,2025-07-18,SMB,Security Ops,North America,16341.8,0.1,47,134.91,2.8,Failed
+ORD-10147,2025-06-20,Mid-Market,Cloud Infrastructure,APAC,16890.26,0.05,71,200.8,5.0,Pending
+ORD-10148,2025-11-20,Mid-Market,AI Copilot,North America,9299.83,0.05,60,165.44,2.6,Completed
+ORD-10149,2025-09-21,Consumer,Analytics Tooling,APAC,774.71,0.05,6,32.86,2.6,Refunded
+ORD-10150,2025-06-19,SMB,Cloud Infrastructure,APAC,15915.05,0.15,57,166.45,4.9,Pending
+ORD-10151,2025-12-21,Consumer,Security Ops,APAC,4101.6,0.0,12,49.31,3.0,Completed
+ORD-10152,2025-06-14,Enterprise,Cloud Infrastructure,APAC,9184.0,0.2,39,119.68,3.6,Pending
+ORD-10153,2025-01-22,SMB,Analytics Tooling,APAC,942.31,0.15,9,41.13,4.2,Completed
+ORD-10154,2025-03-15,Consumer,Cloud Infrastructure,EMEA,2302.0,0.1,10,43.62,2.6,Completed
+ORD-10155,2025-12-14,Consumer,Security Ops,APAC,20024.85,0.2,58,161.38,3.3,Completed
+ORD-10156,2025-05-08,Enterprise,Cloud Infrastructure,EMEA,16336.51,0.2,65,178.68,4.3,Completed
+ORD-10157,2025-11-10,SMB,Analytics Tooling,EMEA,1817.07,0.0,17,62.02,3.6,Completed
+ORD-10158,2025-12-16,SMB,Security Ops,North America,23331.49,0.1,72,203.51,4.8,Refunded
+ORD-10159,2025-03-31,SMB,AI Copilot,North America,5285.83,0.05,27,90.4,,Failed
+ORD-10160,2025-10-21,SMB,Analytics Tooling,EMEA,10706.63,0.0,80,218.09,4.3,Failed
+ORD-10161,2025-07-30,Consumer,Cloud Infrastructure,EMEA,10948.37,0.15,42,124.66,2.8,Failed
+ORD-10162,2025-11-24,Mid-Market,AI Copilot,LATAM,13343.78,0.0,66,188.31,3.3,Completed
+ORD-10163,2025-06-15,Mid-Market,Security Ops,APAC,3552.7,0.2,12,47.74,4.0,Completed
+ORD-10164,2025-09-15,Mid-Market,AI Copilot,EMEA,13527.29,0.2,79,212.91,2.7,Refunded
+ORD-10165,2025-10-23,SMB,AI Copilot,LATAM,899.47,0.2,5,30.4,3.7,Refunded
+ORD-10166,2025-07-27,SMB,Analytics Tooling,North America,969.22,0.15,9,42.34,4.0,Completed
+ORD-10167,2025-06-13,SMB,Analytics Tooling,EMEA,5906.42,0.0,49,140.69,3.2,Completed
+ORD-10168,2025-03-14,Enterprise,Cloud Infrastructure,APAC,14142.93,0.15,51,144.98,2.9,Completed
+ORD-10169,2025-10-23,SMB,AI Copilot,EMEA,13440.85,0.15,65,182.49,2.6,Pending
+ORD-10170,2025-09-16,Consumer,AI Copilot,EMEA,13076.28,0.0,76,207.81,4.6,Refunded
+ORD-10171,2025-08-29,SMB,Cloud Infrastructure,North America,12685.07,0.1,57,164.78,3.4,Pending
+ORD-10172,2025-01-27,Mid-Market,Security Ops,APAC,3399.98,0.15,11,50.14,5.0,Refunded
+ORD-10173,2025-11-09,Enterprise,AI Copilot,North America,9003.94,0.1,52,150.58,2.9,Failed
+ORD-10174,2025-09-18,Consumer,Cloud Infrastructure,North America,1336.67,0.1,6,38.04,2.9,Failed
+ORD-10175,2025-03-13,SMB,Security Ops,EMEA,19089.15,0.1,52,150.94,3.8,Pending
+ORD-10176,2025-10-16,SMB,Analytics Tooling,North America,5582.31,0.0,49,147.3,4.5,Refunded
+ORD-10177,2025-12-19,Enterprise,Analytics Tooling,APAC,9332.41,0.0,76,210.84,4.1,Failed
+ORD-10178,2025-07-14,Mid-Market,AI Copilot,North America,15315.23,0.0,75,204.41,3.5,Pending
+ORD-10179,2025-12-20,Mid-Market,Analytics Tooling,LATAM,1146.67,0.2,9,39.57,4.2,Failed
+ORD-10180,2025-07-12,SMB,AI Copilot,LATAM,12004.0,0.1,70,196.76,4.2,Refunded
+ORD-10181,2025-05-16,Consumer,AI Copilot,EMEA,6776.06,0.05,37,116.91,4.4,Refunded
+ORD-10182,2025-04-17,Consumer,Security Ops,LATAM,14987.11,0.1,46,132.88,3.9,Pending
+ORD-10183,2025-06-26,Mid-Market,Security Ops,North America,13820.98,0.0,38,113.46,3.1,Pending
+ORD-10184,2025-04-20,Mid-Market,Security Ops,APAC,5367.23,0.2,19,64.89,,Failed
+ORD-10185,2025-04-26,Mid-Market,Cloud Infrastructure,North America,12812.69,0.15,54,151.01,2.5,Failed
+ORD-10186,2025-03-22,Consumer,Analytics Tooling,LATAM,3488.75,0.1,27,85.71,4.8,Completed
+ORD-10187,2025-11-30,Mid-Market,Cloud Infrastructure,EMEA,15326.76,0.05,55,161.84,,Pending
+ORD-10188,2025-09-11,Mid-Market,Security Ops,North America,901.94,0.2,3,23.57,3.2,Refunded
+ORD-10189,2025-10-06,Consumer,AI Copilot,LATAM,5882.83,0.0,36,108.31,4.1,Refunded
+ORD-10190,2025-04-06,Enterprise,Security Ops,APAC,24918.95,0.05,74,201.75,4.7,Pending
+ORD-10191,2025-09-21,SMB,Cloud Infrastructure,LATAM,3169.02,0.05,14,54.77,2.5,Pending
+ORD-10192,2025-05-01,Consumer,Security Ops,APAC,13116.65,0.2,40,115.11,4.2,Completed
+ORD-10193,2025-12-08,Enterprise,Analytics Tooling,APAC,2565.09,0.2,22,79.23,4.4,Refunded
+ORD-10194,2025-03-02,SMB,Security Ops,EMEA,10917.2,0.15,30,91.53,4.0,Pending
+ORD-10195,2025-12-26,Consumer,AI Copilot,EMEA,15611.64,0.0,78,215.26,3.4,Failed
+ORD-10196,2025-02-27,Enterprise,AI Copilot,EMEA,3926.52,0.2,23,76.92,4.3,Pending
+ORD-10197,2025-02-16,Consumer,Cloud Infrastructure,LATAM,4517.88,0.15,18,65.64,4.2,Completed
+ORD-10198,2025-01-12,Consumer,Security Ops,North America,9498.02,0.0,29,91.74,3.9,Completed
+ORD-10199,2025-02-05,Consumer,Cloud Infrastructure,APAC,12203.92,0.05,54,157.66,4.1,Pending
+ORD-10200,2025-07-11,Consumer,Analytics Tooling,LATAM,5244.45,0.2,50,141.33,2.8,Failed
+ORD-10201,2025-07-21,Mid-Market,AI Copilot,North America,823.35,0.15,4,31.73,3.8,Completed
+ORD-10202,2025-05-07,Consumer,Security Ops,EMEA,10733.48,0.0,37,107.82,4.0,Completed
+ORD-10203,2025-05-04,Mid-Market,Cloud Infrastructure,North America,16771.42,0.2,78,216.72,3.1,Completed
+ORD-10204,2025-07-25,Consumer,AI Copilot,EMEA,1445.11,0.1,9,39.84,3.9,Failed
+ORD-10205,2025-11-03,SMB,AI Copilot,APAC,4124.55,0.2,20,67.21,2.7,Failed
+ORD-10206,2025-03-31,Consumer,Analytics Tooling,North America,6251.27,0.15,46,137.86,3.5,Completed
+ORD-10207,2025-06-03,Consumer,AI Copilot,LATAM,6363.66,0.1,32,103.58,3.7,Completed
+ORD-10208,2025-10-15,Consumer,Analytics Tooling,EMEA,5647.89,0.05,51,145.8,3.6,Completed
+ORD-10209,2025-02-17,Mid-Market,Cloud Infrastructure,APAC,13151.27,0.2,50,140.4,4.5,Failed
+ORD-10210,2025-12-10,Mid-Market,Analytics Tooling,EMEA,4968.25,0.0,44,127.12,4.4,Refunded
+ORD-10211,2025-09-03,Mid-Market,AI Copilot,LATAM,5849.99,0.1,32,98.81,3.4,Completed
+ORD-10212,2025-07-04,Consumer,Analytics Tooling,North America,8023.96,0.1,62,179.14,3.5,Failed
+ORD-10213,2025-04-24,Mid-Market,Cloud Infrastructure,APAC,20347.69,0.2,72,202.2,3.0,Completed
+ORD-10214,2025-07-14,Mid-Market,Analytics Tooling,APAC,4402.35,0.15,34,109.67,3.7,Completed
+ORD-10215,2025-06-30,Mid-Market,AI Copilot,LATAM,5062.81,0.2,25,87.4,3.8,Completed
+ORD-10216,2025-12-09,Enterprise,Cloud Infrastructure,LATAM,5238.13,0.05,19,63.18,3.0,Pending
+ORD-10217,2025-07-11,Enterprise,Analytics Tooling,LATAM,408.95,0.2,4,29.11,,Refunded
+ORD-10218,2025-05-21,SMB,Cloud Infrastructure,LATAM,5292.63,0.0,24,80.24,4.0,Completed
+ORD-10219,2025-07-01,SMB,Analytics Tooling,North America,6690.2,0.15,49,143.15,3.1,Refunded
+ORD-10220,2025-02-11,Enterprise,Cloud Infrastructure,LATAM,12039.39,0.15,50,140.56,,Completed
+ORD-10221,2025-02-12,Consumer,Analytics Tooling,APAC,10151.61,0.0,74,208.95,3.1,Refunded
+ORD-10222,2025-10-18,Consumer,Security Ops,North America,3714.76,0.1,11,51.49,2.6,Completed
+ORD-10223,2025-01-09,Mid-Market,AI Copilot,LATAM,1860.77,0.2,11,44.9,3.5,Failed
+ORD-10224,2025-06-19,Consumer,AI Copilot,North America,12754.81,0.1,66,180.54,4.6,Completed
+ORD-10225,2025-11-06,Consumer,Security Ops,North America,12499.94,0.15,36,109.91,4.9,Pending
+ORD-10226,2025-04-06,Consumer,Cloud Infrastructure,APAC,8777.44,0.0,33,100.18,4.5,Completed
+ORD-10227,2025-07-19,SMB,Security Ops,North America,3542.48,0.1,13,51.95,2.8,Completed
+ORD-10228,2025-04-06,Consumer,Analytics Tooling,LATAM,1544.18,0.1,15,58.04,4.5,Pending
+ORD-10229,2025-01-07,SMB,Analytics Tooling,LATAM,1537.13,0.2,12,54.05,3.9,Completed
+ORD-10230,2025-12-17,Consumer,AI Copilot,EMEA,6093.4,0.15,36,106.46,3.2,Completed
+ORD-10231,2025-09-05,Enterprise,Security Ops,APAC,11259.81,0.15,33,103.44,2.8,Completed
+ORD-10232,2025-01-04,Consumer,Security Ops,LATAM,13827.5,0.15,44,133.15,4.9,Completed
+ORD-10233,2025-06-03,SMB,AI Copilot,LATAM,6828.88,0.15,42,129.69,4.2,Pending
+ORD-10234,2025-10-22,Mid-Market,Security Ops,LATAM,12964.19,0.15,37,111.15,3.0,Failed
+ORD-10235,2025-04-03,Enterprise,Analytics Tooling,EMEA,7581.57,0.0,58,168.19,3.5,Pending
+ORD-10236,2025-03-13,SMB,AI Copilot,APAC,4024.08,0.15,21,68.24,3.7,Pending
+ORD-10237,2025-10-01,Consumer,Cloud Infrastructure,APAC,17992.55,0.0,70,191.09,4.2,Completed
+ORD-10238,2025-11-28,Enterprise,Analytics Tooling,APAC,6031.4,0.0,57,160.09,3.8,Failed
+ORD-10239,2025-12-19,Mid-Market,Analytics Tooling,APAC,6170.85,0.2,52,151.9,5.0,Pending
+ORD-10240,2025-02-23,SMB,Analytics Tooling,North America,2110.84,0.05,16,58.48,4.5,Failed
+ORD-10241,2025-09-05,SMB,Analytics Tooling,North America,7423.52,0.15,58,163.19,4.5,Completed
+ORD-10242,2025-01-12,SMB,Cloud Infrastructure,EMEA,8289.58,0.2,33,99.1,4.9,Completed
+ORD-10243,2025-07-27,Mid-Market,AI Copilot,LATAM,8037.97,0.2,52,153.83,3.6,Completed
+ORD-10244,2025-12-27,Mid-Market,AI Copilot,APAC,1841.77,0.2,10,41.87,3.6,Completed
+ORD-10245,2025-12-10,Consumer,Security Ops,LATAM,24774.74,0.0,80,218.48,4.0,Refunded
+ORD-10246,2025-06-02,Enterprise,AI Copilot,APAC,2820.01,0.0,17,59.33,3.8,Pending
+ORD-10247,2025-11-02,Mid-Market,Analytics Tooling,LATAM,2988.0,0.2,25,84.43,5.0,Failed
+ORD-10248,2025-03-27,Consumer,Security Ops,EMEA,7554.99,0.15,25,83.69,4.9,Pending
+ORD-10249,2025-03-11,Mid-Market,Analytics Tooling,LATAM,6839.05,0.15,54,157.1,2.9,Failed
+ORD-10250,2025-01-16,Mid-Market,Security Ops,North America,10862.64,0.1,37,109.18,4.4,Pending
+ORD-10251,2025-10-09,Enterprise,Cloud Infrastructure,APAC,19471.48,0.1,71,197.92,4.4,Pending
+ORD-10252,2025-10-07,Mid-Market,Analytics Tooling,North America,3719.68,0.0,33,102.0,4.5,Pending
+ORD-10253,2025-03-02,Mid-Market,AI Copilot,APAC,14973.57,0.05,80,221.16,4.5,Completed
+ORD-10254,2025-10-19,SMB,Security Ops,EMEA,15737.31,0.1,43,125.39,4.6,Refunded
+ORD-10255,2025-02-18,Mid-Market,Analytics Tooling,North America,4928.91,0.05,37,114.51,2.9,Completed
+ORD-10256,2025-05-07,Consumer,Analytics Tooling,EMEA,9357.49,0.15,75,206.25,4.5,Completed
+ORD-10257,2025-07-26,SMB,Security Ops,LATAM,19418.87,0.0,64,183.69,2.7,Pending
+ORD-10258,2025-11-22,SMB,Cloud Infrastructure,LATAM,8268.18,0.05,29,92.45,3.2,Failed
+ORD-10259,2025-10-23,Mid-Market,Analytics Tooling,APAC,829.23,0.15,8,35.16,2.9,Pending
+ORD-10260,2025-01-01,Consumer,AI Copilot,EMEA,6463.39,0.1,40,115.93,2.7,Refunded
+ORD-10261,2025-11-29,Mid-Market,Cloud Infrastructure,LATAM,10944.91,0.05,41,121.79,2.7,Completed
+ORD-10262,2025-09-02,Enterprise,AI Copilot,EMEA,12900.9,0.0,68,185.08,2.8,Pending
+ORD-10263,2025-12-22,Mid-Market,Analytics Tooling,North America,3589.51,0.0,31,93.53,3.2,Pending
+ORD-10264,2025-03-10,Mid-Market,Cloud Infrastructure,North America,20900.12,0.15,80,218.51,4.4,Pending
+ORD-10265,2025-11-12,Consumer,AI Copilot,North America,2247.85,0.0,14,55.9,4.9,Completed
+ORD-10266,2025-03-13,Mid-Market,Security Ops,North America,10729.16,0.2,33,104.71,4.9,Completed
+ORD-10267,2025-12-04,SMB,AI Copilot,EMEA,8785.88,0.0,52,152.84,3.1,Pending
+ORD-10268,2025-02-27,Mid-Market,Analytics Tooling,North America,9245.59,0.0,69,197.37,2.8,Failed
+ORD-10269,2025-08-04,SMB,AI Copilot,LATAM,1692.91,0.0,11,42.64,4.8,Pending
+ORD-10270,2025-09-17,SMB,Analytics Tooling,LATAM,5563.27,0.2,53,152.88,2.7,Completed
+ORD-10271,2025-09-19,Mid-Market,AI Copilot,APAC,9602.72,0.0,52,148.1,4.9,Completed
+ORD-10272,2025-01-30,Mid-Market,Cloud Infrastructure,LATAM,3944.05,0.2,16,55.55,4.1,Completed
+ORD-10273,2025-03-03,Enterprise,AI Copilot,North America,3955.74,0.1,22,75.23,4.3,Completed
+ORD-10274,2025-07-10,Mid-Market,Security Ops,North America,1520.81,0.15,5,30.22,4.3,Failed
+ORD-10275,2025-11-18,Enterprise,Analytics Tooling,LATAM,7702.62,0.15,67,191.09,2.9,Completed
+ORD-10276,2025-10-21,Enterprise,AI Copilot,North America,1395.58,0.0,7,34.95,3.5,Completed
+ORD-10277,2025-04-02,Enterprise,Analytics Tooling,EMEA,4770.31,0.1,43,125.21,3.4,Failed
+ORD-10278,2025-12-11,Enterprise,AI Copilot,EMEA,14007.75,0.15,68,185.69,3.2,Completed
+ORD-10279,2025-06-17,Enterprise,Analytics Tooling,North America,5351.98,0.2,49,145.35,3.1,Completed
+ORD-10280,2025-10-30,Consumer,AI Copilot,EMEA,3220.23,0.15,21,67.74,4.1,Refunded
+ORD-10011,2025-08-05,Enterprise,Analytics Tooling,LATAM,10753.11,0.2,78,212.51,4.9,Refunded
+ORD-10011,2025-08-05,Enterprise,Analytics Tooling,LATAM,10753.11,0.2,78,212.51,4.9,Refunded
+ORD-ANOMALY-1,2025-06-15,Enterprise,AI Copilot,North America,385000.0,0.5,2,850.0,1.2,Completed
+ORD-ANOMALY-2,2025-08-20,SMB,Security Ops,APAC,420000.0,0.0,1,950.0,1.0,Failed
+ORD-ANOMALY-3,2025-11-05,Consumer,Cloud Infrastructure,LATAM,295000.0,0.4,3,720.0,1.5,Refunded
