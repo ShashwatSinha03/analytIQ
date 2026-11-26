@@ -1,4 +1,9 @@
-"""Performance benchmark suite evaluating dataset ingestion, profiling, DuckDB analytics, and ML scaling across dataset sizes."""
+"""Performance benchmark suite evaluating dataset ingestion, profiling, DuckDB analytics, and ML scaling across dataset sizes.
+
+NOTE: Measurements in this suite are local, environment-specific baseline measurements.
+Production execution times will vary based on hardware specifications, persistent disk I/O,
+allocated vCPUs/memory, and virtualization overhead.
+"""
 
 import io
 import time

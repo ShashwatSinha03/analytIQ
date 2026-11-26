@@ -366,7 +366,7 @@ AnalytIQ is hardened for production readiness with end-to-end evaluation suites,
 #### 1. Evaluation & Benchmarking Suites
 - **Analytical Correctness Suite** (`backend/tests/test_evaluation_suite.py`): Synthetic datasets verifying profiling ground truth, mathematical invariants ($r=1.0$ linear correlation, exact $t$-tests), anomaly detection sensitivity, and cluster separation metrics ($Silhouette > 0.85$, $DB < 0.40$).
 - **AI Reliability Suite** (`backend/tests/test_ai_reliability.py`): Validates anti-hallucination guardrails, numerical drift rejection, causal claim filtering for non-causal evidence, and deterministic fallback when Groq LLM inference times out.
-- **Performance Benchmarks** (`backend/tests/test_benchmarks.py`): Latency benchmarking across 1K, 10K, and 50K row datasets, ensuring sub-second DuckDB query latencies and rapid ML fitting within strict timeout budgets.
+- **Performance Benchmarks** (`backend/tests/test_benchmarks.py`): Local environment-specific latency benchmarking across 1K, 10K, and 50K row datasets, ensuring sub-second DuckDB query latencies and rapid ML fitting within strict timeout budgets. *Note: Benchmark numbers represent local baseline measurements; actual production performance will vary depending on cloud CPU/RAM allocation and persistent disk I/O throughput.*
 - **E2E Integration** (`backend/tests/test_e2e_integration.py`): Full 11-step integration test exercising upload $\to$ profiling $\to$ preview $\to$ analytics $\to$ ML anomalies $\to$ clustering $\to$ AI planning $\to$ step execution $\to$ evidence review $\to$ reporting $\to$ deletion.
 
 #### 2. Cloud Deployment
