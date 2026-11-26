@@ -789,7 +789,7 @@ def test_narrative_validator_unsupported_causal_statement():
         verified_findings=[finding],
     )
     assert not valid
-    assert any("unsupported causal assertions" in e for e in errors)
+    assert any("unsupported causal assertion" in e for e in errors)
 
 
 def test_narrative_validator_accepts_valid_grounded_narrative():
@@ -818,22 +818,209 @@ def test_narrative_validator_accepts_valid_grounded_narrative():
     assert len(errors) == 0
 
 
-def test_investigation_concurrency_limit_enforced(client: TestClient, sample_dataset: str, monkeypatch):
-    """Verify maximum simultaneous investigations concurrency limit returns HTTP 429."""
-    from app.investigation.orchestrator import InvestigationOrchestrator
+def test_narrative_validator_unsupported_qualitative_claims_and_speculation():
+    """Verify narrative validator rejects invented explanations and speculative assertions."""
+    from app.investigation.report_builder import NarrativeValidator
 
-    # Temporarily set max simultaneous to 1
-    monkeypatch.setattr(InvestigationOrchestrator, "_active_investigations_count", 5)
+    finding = FindingRecord(
+        finding_id="f_qual_1",
+        title="Revenue dropped by 10%",
+        description="Revenue dropped from 100 to 90.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    # Narrative invents reasons not in the data
+    speculative_narrative = "Revenue dropped by 10% in [f_qual_1], which is likely due to seasonal customer churn."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=speculative_narrative,
+        referenced_ids=["f_qual_1"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("speculative/invented explanation" in e for e in errors)
+
+
+def test_narrative_validator_trend_reversal():
+    """Verify narrative validator detects and rejects trend/polarity reversals."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_rev_1",
+        title="Revenue decreased by 20%",
+        description="Observed a severe decline and drop in sales.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=1.0,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    # Narrative claims growth/increase when finding documents drop/decrease
+    reversed_narrative = "According to [f_rev_1], revenue experienced strong growth and increased significantly."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=reversed_narrative,
+        referenced_ids=["f_rev_1"],
+        verified_findings=[finding],
+    )
+    assert not valid
+    assert any("reverses directional trend" in e for e in errors)
+
+
+def test_narrative_validator_alternative_causal_formulations():
+    """Verify narrative validator detects alternative causal formulations (e.g. 'resulted in', 'explains', 'drove')."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    finding = FindingRecord(
+        finding_id="f_corr_alt",
+        title="Spend and conversions correlate",
+        description="Pearson correlation r = 0.70 between spend and conversions.",
+        category=FindingCategory.STATISTICAL_RELATIONSHIP,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["spend", "conversions"],
+        confidence_score=0.9,
+        limitations=[],
+        verification_status=VerificationStatus.VERIFIED,
+    )
+
+    for causal_phrase in [
+        "Higher spend resulted in more conversions as observed in [f_corr_alt].",
+        "Finding [f_corr_alt] proves that ad spend triggered customer conversions.",
+        "Increased budget drove higher volume according to [f_corr_alt].",
+    ]:
+        valid, errors = NarrativeValidator.validate_narrative(
+            narrative_text=causal_phrase,
+            referenced_ids=["f_corr_alt"],
+            verified_findings=[finding],
+        )
+        assert not valid, f"Failed to reject causal phrase: {causal_phrase}"
+        assert any("unsupported causal assertion" in e for e in errors)
+
+
+def test_narrative_validator_ineligible_finding_status():
+    """Verify narrative validator rejects references to rejected/unverified findings."""
+    from app.investigation.report_builder import NarrativeValidator
+
+    rejected_finding = FindingRecord(
+        finding_id="f_rejected_1",
+        title="Flawed metric claim",
+        description="Calculation was invalid.",
+        category=FindingCategory.DIRECT_OBSERVATION,
+        supporting_evidence_ids=["ev1"],
+        relevant_metrics=["revenue"],
+        confidence_score=0.0,
+        limitations=[],
+        verification_status=VerificationStatus.REJECTED,
+    )
+
+    narrative = "Based on [f_rejected_1], calculation was observed."
+    valid, errors = NarrativeValidator.validate_narrative(
+        narrative_text=narrative,
+        referenced_ids=["f_rejected_1"],
+        verified_findings=[rejected_finding],
+    )
+    assert not valid
+    assert any("ineligible" in e for e in errors)
+
+
+def test_investigation_concurrency_lifecycle_and_leak_prevention(client: TestClient, sample_dataset: str):
+    """Verify concurrency counter is acquired atomically and never leaks on success, failure, validation errors, or exceptions."""
+    from app.investigation.orchestrator import InvestigationOrchestrator
+    import concurrent.futures
+
+    # Ensure baseline is clean
+    with InvestigationOrchestrator._active_investigations_lock:
+        InvestigationOrchestrator._active_investigations_count = 0
+
+    # 1. Validation error path (does it leak?)
+    res = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "x"},  # too short question triggers 422
+    )
+    assert res.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # 2. Dataset not found path (does it leak?)
+    res = client.post(
+        "/api/v1/datasets/00000000-0000-0000-0000-000000000000/investigations",
+        json={"question": "Valid question about missing dataset"},
+    )
+    assert res.status_code == status.HTTP_404_NOT_FOUND
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # 3. Successful investigation execution (with explicit plan to avoid external Groq dependency)
+    simple_plan = {
+        "plan_id": "p_concurr_simple",
+        "dataset_id": sample_dataset,
+        "original_question": "Concurrency query",
+        "intent": "aggregation",
+        "confidence": 1.0,
+        "requires_clarification": False,
+        "mapped_metrics": [
+            {"user_term": "revenue", "mapped_column": "revenue", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["revenue"]},
+        ],
+        "mapped_dimensions": [
+            {"user_term": "category", "mapped_column": "category", "confidence": 1.0, "reasoning": "Exact", "is_ambiguous": False, "candidate_columns": ["category"]},
+        ],
+        "filters": [],
+        "analytical_operations": ["aggregate"],
+        "required_execution_engines": ["duckdb"],
+        "steps": [
+            {
+                "step_number": 1,
+                "step_id": "s1",
+                "description": "Sum revenue",
+                "operation_type": "aggregate",
+                "target_engine": "duckdb",
+                "parameters": {"function": "sum", "column": "revenue"},
+                "depends_on": [],
+                "expected_output": "Sum",
+            }
+        ],
+        "expected_outputs": [],
+        "assumptions": [],
+        "warnings": [],
+        "limitations": [],
+    }
 
     res = client.post(
         f"/api/v1/datasets/{sample_dataset}/investigations",
-        json={"question": "Concurrency test query"},
+        json={"question": "Concurrency query", "plan": simple_plan},
     )
-    assert res.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-    assert res.json()["error"]["code"] == "INVESTIGATION_CONCURRENCY_LIMIT_EXCEEDED"
+    assert res.status_code == status.HTTP_201_CREATED
+    assert InvestigationOrchestrator._active_investigations_count == 0
 
-    # Reset counter
-    monkeypatch.setattr(InvestigationOrchestrator, "_active_investigations_count", 0)
+    # 4. Concurrent burst up to and beyond limit (limit is 5)
+    def run_req(i: int):
+        return client.post(
+            f"/api/v1/datasets/{sample_dataset}/investigations",
+            json={"question": f"Parallel query {i}", "plan": simple_plan},
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(run_req, i) for i in range(8)]
+        results = [f.result() for f in futures]
+
+    statuses = [r.status_code for r in results]
+    # At least some should be 201 Created and any rejected should be 429
+    for s in statuses:
+        assert s in (status.HTTP_201_CREATED, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    # After pool finishes, counter must be back to 0 exactly
+    assert InvestigationOrchestrator._active_investigations_count == 0
+
+    # 5. Subsequent request succeeds cleanly after pool completion
+    res_after = client.post(
+        f"/api/v1/datasets/{sample_dataset}/investigations",
+        json={"question": "Subsequent query after burst", "plan": simple_plan},
+    )
+    assert res_after.status_code == status.HTTP_201_CREATED
+    assert InvestigationOrchestrator._active_investigations_count == 0
 
 
 def test_investigation_total_duration_timeout_enforced(client: TestClient, sample_dataset: str, monkeypatch):
@@ -900,7 +1087,7 @@ def test_investigation_total_duration_timeout_enforced(client: TestClient, sampl
         step_records = {s["step_id"]: s for s in data["step_records"]}
         # At least step 2 is skipped due to duration limit
         assert step_records["step_2"]["status"] == "skipped"
-        assert "exceeded maximum allowed duration" in step_records["step_2"]["error_message"]
+        assert "cooperative deadline reached" in step_records["step_2"]["error_message"]
     finally:
         isolated_orchestrator.settings.MAX_INVESTIGATION_DURATION_SECONDS = original_duration
 

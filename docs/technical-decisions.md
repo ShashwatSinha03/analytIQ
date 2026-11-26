@@ -331,25 +331,30 @@
 
 ---
 
-## 27. LLM Report Narrative Verification & Anti-Hallucination Guard (Sprint 5 Closure)
+## 27. LLM Report Narrative Verification & Qualitative Drift Guard (Sprint 5 Final)
 
-- **Decision**: All LLM-generated narrative executive summaries are deterministically audited by `NarrativeValidator` before inclusion in reports. Narratives must explicitly cite existing finding IDs in square brackets (e.g. `[finding_id]`), must not introduce invented numbers or altered percentages, must not invent unverified finding IDs, and must not assert causal relationships for observational/correlational findings.
-- **Context**: LLMs tend to round numbers, extrapolate speculative causal mechanisms, or invent plausible-sounding numerical details.
+- **Decision**: All LLM-generated narrative executive summaries are deterministically audited by `NarrativeValidator` against both quantitative invariants and qualitative boundaries. Narratives must explicitly cite verified finding IDs (`[finding_id]`), must not introduce invented numbers or altered percentages, must not invent unverified or ineligible finding IDs, must not use alternative causal formulations for correlational/observational findings, must not reverse empirical trends (e.g. asserting growth when findings document a decline), and must not introduce speculative/invented qualitative explanations.
+- **Context**: LLMs tend to invent plausible-sounding external explanations (e.g. "likely due to customer churn", "suggests a marketing strategy"), reverse polarities, or introduce subtle causal phrasing ("resulted in", "drove", "triggered", "explains").
 - **Rationale**:
-  - `NarrativeValidator` extracts all numerical tokens and referenced finding IDs.
-  - Verification boundary: Validates that referenced IDs exist in the verified findings list, that all numerical tokens appear verbatim in the referenced finding text, and that causal phrasing is absent for correlational metrics.
-  - If validation fails on any point, the generated narrative is discarded immediately, falling back to deterministic templated summaries.
-- **Trade-off**: Slightly stricter requirement for prompt compliance from the LLM, but eliminates hallucinated figures from executive reports.
+  - `NarrativeValidator` combines:
+    1. Finding eligibility checking: Only `verified` and `partially_verified` findings can be referenced.
+    2. Exact numerical token matching: Whitelists only numerical values present in referenced finding titles and descriptions.
+    3. Expanded causal formulation detection: Rejects diverse causal patterns (`caused`, `drove`, `led to`, `resulted in`, `due to`, `triggers`, `explains`, `responsible for`, `determines`).
+    4. Speculative explanation filtering: Blocks conjecture patterns (`likely due to`, `probably because`, `might be explained by`, `suggests a strategy of`).
+    5. Directional trend alignment: Compares vocabulary polarities to block trend reversals (e.g. claiming increase when findings document a decrease).
+  - If any validation check fails, the narrative is discarded and the report immediately uses deterministic templated summaries.
+- **Trade-off**: Requires strict LLM adherence to finding text. When in doubt, the system guarantees 100% deterministic, evidence-grounded reports.
 
 ---
 
-## 28. Resource Governance, Concurrency & Cancellation Scope (Sprint 5 Closure)
+## 28. Resource Governance: Hard Limits vs. Cooperative Deadlines (Sprint 5 Final)
 
-- **Decision**: In-process resource governance with hard caps on investigation steps (`MAX_INVESTIGATION_STEPS = 10`), total investigation execution duration (`MAX_INVESTIGATION_DURATION_SECONDS = 120.0`), and simultaneous investigations concurrency ceiling (`MAX_SIMULTANEOUS_INVESTIGATIONS = 5`). In the current synchronous request-response execution architecture, asynchronous in-flight cancellation is explicitly documented as unsupported to avoid fake status reporting.
-- **Context**: Unconstrained multi-step investigations or concurrent queries could exhaust server CPU, memory, or worker threads.
+- **Decision**: Clearly partition resource enforcement into hard mechanical limits versus cooperative execution deadlines, accurately reporting actual execution durations without false claims of instant preemption.
+- **Context**: Synchronous C-extension operations (e.g. scikit-learn model fitting) running in Python threads cannot be preemptively terminated mid-execution from within the same Python process.
 - **Rationale**:
-  - Concurrency limiting: Global thread-synchronized counter rejects excess simultaneous investigations with HTTP 429 (`INVESTIGATION_CONCURRENCY_LIMIT_EXCEEDED`), preventing resource exhaustion without requiring external message brokers (Redis/Celery).
-  - Wall-clock budget: The step execution loop checks elapsed time against `MAX_INVESTIGATION_DURATION_SECONDS`. If exceeded, remaining steps are safely skipped with an explicit duration notice, returning partial results and findings.
-  - Step limits: Plans with more than 10 steps are rejected upfront at validation boundary.
-  - Cancellation limitation: In the current synchronous execution model, client requests wait for investigation completion. Introducing a mock `cancelled` status without true asynchronous worker process preemption would violate engineering honesty. Cancellation is therefore documented as unsupported until asynchronous job queue architecture is established.
-- **Trade-off**: Investigations run synchronously within HTTP request scopes; asynchronous job backgrounding is deferred to future architecture.
+  - **Hard Limit — Concurrency**: Global thread-safe capacity ceiling (`MAX_SIMULTANEOUS_INVESTIGATIONS = 5`). Atomically acquired before execution begins and guaranteed released in a `finally` block on all paths (success, failure, timeout, validation error). Excess requests are immediately rejected with HTTP 429.
+  - **Hard Limit — Step Count**: `MAX_INVESTIGATION_STEPS = 10`. Enforced upfront by `PlanValidator` and orchestrator before any computation starts.
+  - **Hard Limit — DuckDB Execution**: In-process DuckDB queries are interrupted via `connection.interrupt()` by a dedicated watchdog timer thread (`duckdb_timeout_watchdog`).
+  - **Cooperative Deadline — Investigation Duration (`MAX_INVESTIGATION_DURATION_SECONDS = 120.0`)**: Measured using a monotonic clock (`time.monotonic()`). Checks remaining time before beginning each step and immediately post-step. If the cooperative deadline is reached, subsequent steps are safely skipped with an explicit notice citing actual elapsed time. The system never claims an investigation terminated at exactly 120s if an in-flight operation ran past that mark.
+  - **Cancellation Scope**: In the synchronous architecture, background task cancellation is explicitly documented as unsupported. The system never reports a status as `cancelled` without genuine preemption.
+- **Trade-off**: Heavy ML operations cannot be killed mid-fit without separate worker processes; cooperative checks bound total investigation runtimes across multi-step sequences.

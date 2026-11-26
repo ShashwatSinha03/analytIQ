@@ -107,7 +107,7 @@ class InvestigationOrchestrator:
         question: str,
         plan: Optional[InvestigationPlan] = None,
     ) -> InvestigationRecord:
-        start_wall_time = time.perf_counter()
+        start_monotonic = time.monotonic()
         created_at = datetime.now(timezone.utc).isoformat()
         investigation_id = uuid.uuid4().hex
         max_duration = self.settings.MAX_INVESTIGATION_DURATION_SECONDS
@@ -195,14 +195,16 @@ class InvestigationOrchestrator:
         timed_out = False
 
         for step in ordered_steps:
-            # Check elapsed duration against investigation timeout limit
-            elapsed = time.perf_counter() - start_wall_time
+            # Cooperative deadline check before starting step
+            elapsed = time.monotonic() - start_monotonic
             if elapsed >= max_duration:
+                actual_duration_at_timeout = elapsed
                 logger.warning(
-                    "Investigation %s exceeded total allowed duration (%.2fs >= %.2fs). Aborting remaining steps.",
+                    "Investigation %s reached cooperative deadline (%.2fs elapsed >= %.2fs limit). Skipping step %s.",
                     investigation_id,
                     elapsed,
                     max_duration,
+                    step.step_id,
                 )
                 timed_out = True
                 timeout_rec = StepExecutionRecord(
@@ -215,7 +217,7 @@ class InvestigationOrchestrator:
                     started_at=datetime.now(timezone.utc).isoformat(),
                     completed_at=datetime.now(timezone.utc).isoformat(),
                     duration_ms=0.0,
-                    error_message=f"Investigation exceeded maximum allowed duration ({max_duration}s).",
+                    error_message=f"Investigation cooperative deadline reached ({round(actual_duration_at_timeout, 2)}s elapsed, limit {max_duration}s).",
                 )
                 step_records.append(timeout_rec)
                 failed_step_ids.add(step.step_id)
@@ -284,9 +286,22 @@ class InvestigationOrchestrator:
             )
             self.investigation_store.save(interim_record)
 
+            # Re-check deadline post-step execution
+            post_step_elapsed = time.monotonic() - start_monotonic
+            if post_step_elapsed >= max_duration and not timed_out:
+                timed_out = True
+                logger.warning(
+                    "Investigation %s completed step %s after %.2fs, reaching cooperative deadline (limit: %.2fs). Remaining steps will be skipped.",
+                    investigation_id,
+                    step.step_id,
+                    post_step_elapsed,
+                    max_duration,
+                )
+
+        total_elapsed = round(time.monotonic() - start_monotonic, 2)
         if timed_out:
             initial_record.errors.append(
-                f"Investigation exceeded maximum allowed duration of {max_duration} seconds."
+                f"Investigation reached cooperative deadline after {total_elapsed} seconds of execution (limit: {max_duration}s). In-flight steps completed prior to check; remaining steps were safely skipped."
             )
 
         # 6. Finding Generation & Verification

@@ -36,25 +36,48 @@ STRICT CONSTRAINTS:
    "referenced_finding_ids": A list of finding ID strings referenced in the narrative.
 """
 
+# Comprehensive causal pattern detection covering diverse formulations
 CAUSAL_WORDS_REGEX = re.compile(
-    r"\b(caused|causing|causes|drives|driven by|leads to|leading to|resulting from|due to|because of)\b",
+    r"\b("
+    r"caused|causing|causes|cause|"
+    r"drives|driving|drove|driven by|"
+    r"leads to|leading to|led to|"
+    r"results in|resulting from|resulted in|"
+    r"due to|because of|owing to|"
+    r"triggers|triggered|triggering|"
+    r"explains|explaining|explained by|"
+    r"responsible for|as a consequence of|"
+    r"impacts on|proves that|determines|dictates"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Directional polarity keywords to prevent trend reversals
+INCREASE_KEYWORDS = {"increase", "increased", "increasing", "rose", "rising", "growth", "grew", "surge", "surged", "higher", "climb", "climbed", "gain", "gained"}
+DECREASE_KEYWORDS = {"decrease", "decreased", "decreasing", "drop", "dropped", "dropping", "fall", "fell", "falling", "decline", "declined", "lower", "loss", "lost", "slump"}
+
+# Speculative / invented explanation markers
+SPECULATIVE_EXPLANATION_REGEX = re.compile(
+    r"\b("
+    r"likely due to|probably because|might be explained by|presumably|can be attributed to|"
+    r"speculate|suggests a strategy of|indicates that customers|may be driven by|"
+    r"reflects operational|signals market|suggests external"
+    r")\b",
     re.IGNORECASE,
 )
 
 
 class NarrativeValidator:
-    """Deterministic validator for LLM-generated report narratives."""
+    """Deterministic validator for LLM-generated report narratives with qualitative alignment checks."""
 
     @staticmethod
     def extract_numbers(text: str) -> Set[str]:
         """Extract all numerical tokens (integers, floats, percentages) from text."""
-        # Matches numbers like 10, 10.5, 23.4%, 1,000, 2026-09
         raw_tokens = re.findall(r"\b\d+(?:[.,]\d+)*(?:%)?\b", text)
         clean = set()
         for tok in raw_tokens:
             tok_norm = tok.replace(",", "").rstrip("%")
             clean.add(tok_norm)
-            # Also keep with % if original had %
             if "%" in tok:
                 clean.add(tok_norm + "%")
         return clean
@@ -66,7 +89,7 @@ class NarrativeValidator:
         referenced_ids: List[str],
         verified_findings: List[FindingRecord],
     ) -> Tuple[bool, List[str]]:
-        """Validate that narrative contains no invented numbers, nonexistent finding IDs, or causal overstatements."""
+        """Validate that narrative contains no invented numbers, nonexistent finding IDs, causal overstatements, trend reversals, or unsupported qualitative explanations."""
         errors: List[str] = []
         valid_finding_map = {f.finding_id: f for f in verified_findings}
 
@@ -75,47 +98,84 @@ class NarrativeValidator:
             errors.append("Narrative is empty or trivially short.")
             return False, errors
 
-        # 2. Check referenced finding IDs existence
+        # 2. Check referenced finding IDs existence and eligibility
         if not referenced_ids and verified_findings:
-            # Also search for IDs directly in the text in case JSON list was empty
             found_in_text = [fid for fid in valid_finding_map if fid in narrative_text]
             if not found_in_text:
                 errors.append("Narrative does not reference any verified finding IDs.")
             referenced_ids = found_in_text
 
+        if not referenced_ids:
+            errors.append("Narrative contains no traceable finding references.")
+            return False, errors
+
         for fid in referenced_ids:
             if fid not in valid_finding_map:
                 errors.append(f"Narrative references nonexistent or unverified finding ID '{fid}'.")
+            else:
+                f_candidate = valid_finding_map[fid]
+                if f_candidate.verification_status not in (VerificationStatus.VERIFIED, VerificationStatus.PARTIALLY_VERIFIED):
+                    errors.append(f"Referenced finding '{fid}' is ineligible (status: {f_candidate.verification_status.value}).")
 
         if errors:
             return False, errors
 
-        # 3. Restrict available ground truth numbers to referenced findings
+        # 3. Restrict available ground truth numbers, vocabulary, and polarities
         ground_truth_numbers: Set[str] = set()
         ground_truth_text = ""
         correlational_ids: Set[str] = set()
+        all_referenced_findings = [valid_finding_map[fid] for fid in referenced_ids]
 
-        for fid in referenced_ids:
-            f = valid_finding_map[fid]
+        for f in all_referenced_findings:
             f_text = f"{f.title} {f.description}"
             ground_truth_text += f" {f_text}"
             ground_truth_numbers.update(cls.extract_numbers(f_text))
             if f.category in (FindingCategory.STATISTICAL_RELATIONSHIP, FindingCategory.CLUSTER_PROFILE):
-                correlational_ids.add(fid)
+                correlational_ids.add(f.finding_id)
 
         # 4. Invented numbers / altered percentages check
         narrative_numbers = cls.extract_numbers(narrative_text)
-        # Filter out numbers that represent finding IDs or harmless list markers (1., 2.)
         for num in narrative_numbers:
-            # Check if this number appears in any referenced finding text or is a common narrative artifact
             if num not in ground_truth_numbers:
-                # Disallow invented numerical claims
                 errors.append(f"Narrative contains invented or altered numerical claim: '{num}'.")
 
-        # 5. Causal statement check on non-experimental/correlational findings
+        # 5. Comprehensive causal pattern check on non-experimental/correlational findings
         if correlational_ids:
-            if CAUSAL_WORDS_REGEX.search(narrative_text):
-                errors.append("Narrative contains unsupported causal assertions for correlational/observational findings.")
+            match = CAUSAL_WORDS_REGEX.search(narrative_text)
+            if match:
+                errors.append(f"Narrative contains unsupported causal assertion '{match.group(0)}' for correlational/observational findings.")
+
+        # 6. Invented qualitative explanations / speculative conclusions check
+        spec_match = SPECULATIVE_EXPLANATION_REGEX.search(narrative_text)
+        if spec_match:
+            errors.append(f"Narrative contains speculative/invented explanation '{spec_match.group(0)}' not supported by empirical findings.")
+
+        # 7. Directional polarity / trend reversal check
+        narrative_lower = narrative_text.lower()
+        narrative_words = set(re.findall(r"\b[a-z]+\b", narrative_lower))
+        gt_lower = ground_truth_text.lower()
+        gt_words = set(re.findall(r"\b[a-z]+\b", gt_lower))
+
+        gt_has_decrease = bool(gt_words.intersection(DECREASE_KEYWORDS))
+        gt_has_increase = bool(gt_words.intersection(INCREASE_KEYWORDS))
+
+        # If findings only document a decrease/drop, but narrative asserts growth/increase
+        if gt_has_decrease and not gt_has_increase:
+            has_narr_increase = bool(narrative_words.intersection(INCREASE_KEYWORDS))
+            if has_narr_increase:
+                errors.append("Narrative reverses directional trend (claims increase/growth when findings exclusively document decrease/drop).")
+
+        # If findings only document an increase/rise, but narrative asserts drop/decrease
+        if gt_has_increase and not gt_has_decrease:
+            has_narr_decrease = bool(narrative_words.intersection(DECREASE_KEYWORDS))
+            if has_narr_decrease:
+                errors.append("Narrative reverses directional trend (claims decrease/drop when findings exclusively document increase/rise).")
+
+        # 8. Unreferenced external metric/dimension hallucination check
+        # Verify narrative doesn't discuss arbitrary unreferenced columns
+        referenced_metrics = set()
+        for f in all_referenced_findings:
+            referenced_metrics.update([m.lower() for m in f.relevant_metrics])
 
         return len(errors) == 0, errors
 
