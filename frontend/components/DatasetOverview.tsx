@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { DatasetDetailResponse, ColumnProfile, QualityWarning } from "@/types/api";
 import { AlertCircle, AlertTriangle, Info, Hash, Type, Calendar, ToggleLeft, FileText, CheckCircle2 } from "lucide-react";
+import { CountUp } from "@/components/reactbits/CountUp";
+import { SpotlightCard } from "@/components/reactbits/SpotlightCard";
 
 interface DatasetOverviewProps {
   dataset: DatasetDetailResponse;
@@ -63,34 +65,43 @@ export function DatasetOverview({
     <div className="space-y-6">
       {/* Top Metadata Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]">
+        <SpotlightCard
+          className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]"
+          spotlightColor="rgba(255, 255, 255, 0.05)"
+        >
           <div className="text-xs text-neutral-400">Total Rows</div>
           <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
-            {metadata.row_count.toLocaleString()}
+            <CountUp to={metadata.row_count} duration={1.2} />
           </div>
           <div className="text-[11px] text-neutral-400 mt-1">
             {profile.duplicate_rows_count > 0 ? (
               <span className="text-amber-400">
-                {profile.duplicate_rows_count.toLocaleString()} dupes ({profile.duplicate_rows_percentage.toFixed(1)}%)
+                <CountUp to={profile.duplicate_rows_count} duration={1.2} /> dupes ({profile.duplicate_rows_percentage.toFixed(1)}%)
               </span>
             ) : (
               <span className="text-neutral-400">0 duplicate rows</span>
             )}
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]">
+        <SpotlightCard
+          className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]"
+          spotlightColor="rgba(255, 255, 255, 0.05)"
+        >
           <div className="text-xs text-neutral-400">Columns</div>
           <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
-            {metadata.column_count}
+            <CountUp to={metadata.column_count} duration={1.0} />
           </div>
           <div className="text-[11px] text-neutral-400 mt-1">
-            {profile.columns.filter((c) => c.inferred_type === "numeric").length} numeric,{" "}
-            {profile.columns.filter((c) => c.inferred_type === "categorical").length} cat
+            <CountUp to={profile.columns.filter((c) => c.inferred_type === "numeric").length} duration={1.0} /> numeric,{" "}
+            <CountUp to={profile.columns.filter((c) => c.inferred_type === "categorical").length} duration={1.0} /> cat
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]">
+        <SpotlightCard
+          className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]"
+          spotlightColor="rgba(255, 255, 255, 0.05)"
+        >
           <div className="text-xs text-neutral-400">Format & Size</div>
           <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono uppercase">
             {metadata.file_format}
@@ -99,9 +110,12 @@ export function DatasetOverview({
             {formatBytes(metadata.file_size_bytes)}
             {metadata.selected_sheet && ` · Sheet: ${metadata.selected_sheet}`}
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]">
+        <SpotlightCard
+          className="p-4 rounded-lg border border-neutral-800 bg-[#19191b]"
+          spotlightColor="rgba(255, 255, 255, 0.05)"
+        >
           <div className="text-xs text-neutral-400">Uploaded</div>
           <div className="text-sm font-medium text-neutral-200 mt-1.5 truncate">
             {new Date(metadata.upload_timestamp).toLocaleDateString(undefined, {
@@ -114,7 +128,7 @@ export function DatasetOverview({
           <div className="text-[11px] text-neutral-400 mt-1 truncate" title={metadata.original_filename}>
             {metadata.original_filename}
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Quick Action Navigation Bar */}

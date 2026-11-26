@@ -17,7 +17,12 @@ import {
   BrainCircuit,
   Trash2,
   FileSpreadsheet,
+  BarChart3,
+  ShieldCheck,
 } from "lucide-react";
+import { Squares } from "@/components/reactbits/Squares";
+import { SpotlightCard } from "@/components/reactbits/SpotlightCard";
+import { ShinyText } from "@/components/reactbits/ShinyText";
 
 type ActiveTab = "overview" | "explorer" | "analytics" | "ml" | "investigation";
 
@@ -236,26 +241,85 @@ export default function Home() {
             /* Landing Dashboard */
             <div className="max-w-5xl mx-auto space-y-8 py-4">
               {/* Hero Banner */}
-              <div className="p-8 rounded-xl border border-neutral-800 bg-[#19191b] space-y-4">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#141415] border border-neutral-800 text-[11px] font-mono text-neutral-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-                  AnalytIQ Core Operational
+              <div className="relative overflow-hidden p-8 rounded-xl border border-neutral-800 bg-[#19191b] space-y-4">
+                <div className="absolute inset-0 pointer-events-auto opacity-70">
+                  <Squares
+                    speed={0.25}
+                    squareSize={38}
+                    direction="diagonal"
+                    borderColor="#232326"
+                    hoverFillColor="#2a2a2e"
+                  />
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-100">
-                  Autonomous Data Investigation &amp; Statistical Verification
-                </h1>
-                <p className="text-sm text-neutral-400 leading-relaxed max-w-2xl">
-                  Formulate natural language analytical hypotheses. AnalytIQ compiles deterministic query DAGs, runs statistical comparisons and ML anomaly models, and generates evidence-backed reports.
-                </p>
-                <div className="pt-2 flex items-center gap-3">
-                  <button
-                    onClick={() => setIsUploadOpen(true)}
-                    className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors shadow-sm"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload CSV or XLSX Dataset</span>
-                  </button>
+                <div className="relative z-10 space-y-4">
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#141415]/90 border border-neutral-800 text-[11px] font-mono text-neutral-400 backdrop-blur-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                    <ShinyText text="AnalytIQ Core Operational" speed={4} />
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-100 max-w-3xl">
+                    Autonomous Data Investigation &amp; Statistical Verification
+                  </h1>
+                  <p className="text-sm text-neutral-400 leading-relaxed max-w-2xl">
+                    Formulate natural language analytical hypotheses. AnalytIQ compiles deterministic query DAGs, runs statistical comparisons and ML anomaly models, and generates evidence-backed reports.
+                  </p>
+                  <div className="pt-2 flex items-center gap-3">
+                    <button
+                      onClick={() => setIsUploadOpen(true)}
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors shadow-sm"
+                    >
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Upload CSV or XLSX Dataset</span>
+                    </button>
+                  </div>
                 </div>
+              </div>
+
+              {/* Core Engine Pillars */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <SpotlightCard
+                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
+                  spotlightColor="rgba(255, 255, 255, 0.05)"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                    <BarChart3 className="w-4 h-4" />
+                  </div>
+                  <div className="text-sm font-semibold text-neutral-200">
+                    Deterministic Analytics
+                  </div>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    DuckDB-compiled aggregations, group rankings, Pearson/Spearman correlations, and distribution profiling with statistical caveat warnings.
+                  </p>
+                </SpotlightCard>
+
+                <SpotlightCard
+                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
+                  spotlightColor="rgba(255, 255, 255, 0.05)"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                    <BrainCircuit className="w-4 h-4" />
+                  </div>
+                  <div className="text-sm font-semibold text-neutral-200">
+                    Unsupervised ML Engine
+                  </div>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    Isolation Forest anomaly scoring with heuristic feature rankings, and k-means clustering evaluated with silhouette validity checks.
+                  </p>
+                </SpotlightCard>
+
+                <SpotlightCard
+                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
+                  spotlightColor="rgba(255, 255, 255, 0.05)"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-sm font-semibold text-neutral-200">
+                    Autonomous Verification
+                  </div>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    Multi-step analytical DAG execution from natural-language queries, verified against deterministic ground-truth calculation outputs.
+                  </p>
+                </SpotlightCard>
               </div>
 
               {/* Uploaded Datasets Table / Cards */}
@@ -280,10 +344,11 @@ export default function Home() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {datasets.map((ds) => (
-                      <div
+                      <SpotlightCard
                         key={ds.dataset_id}
                         onClick={() => loadDatasetDetail(ds.dataset_id)}
-                        className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] hover:bg-[#202023] cursor-pointer transition-colors space-y-3 group"
+                        className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] cursor-pointer space-y-3 group"
+                        spotlightColor="rgba(255, 255, 255, 0.06)"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -326,7 +391,7 @@ export default function Home() {
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </SpotlightCard>
                     ))}
                   </div>
                 )}
