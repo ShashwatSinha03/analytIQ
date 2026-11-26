@@ -226,9 +226,49 @@ class AnalyticsResponse(BaseModel):
     group_ranking: Optional[GroupRanking] = Field(None, description="Group ranking specification if applied")
     result_columns: List[str] = Field(default_factory=list, description="Names of all returned result columns")
     result_rows: List[Dict[str, Any]] = Field(default_factory=list, description="Result set data rows")
-    total_rows: int = Field(..., description="Total matched/grouped rows before pagination limit")
+    total_matching_records: int = Field(..., description="Total underlying dataset records satisfying WHERE filters")
+    total_rows: int = Field(..., description="Total matched or grouped rows before pagination limit")
     returned_rows: int = Field(..., description="Number of rows included in this response page")
+    applied_limit: int = Field(..., description="Applied pagination row limit")
+    applied_offset: int = Field(0, description="Applied pagination row offset")
     execution_duration_ms: float = Field(..., description="Query execution duration in milliseconds")
     warnings: List[str] = Field(default_factory=list, description="Warnings encountered during query planning or execution")
     execution_status: str = Field("success", description="Execution outcome status")
     statistics: Optional[StatisticalAnalysisResult] = Field(None, description="Statistical metrics if analysis requested")
+
+    # Compatibility / Client Aliases
+    @property
+    def total_rows_analyzed(self) -> int:
+        return self.total_matching_records
+
+    @property
+    def result_rows_count(self) -> int:
+        return self.returned_rows
+
+    @property
+    def rows(self) -> List[Dict[str, Any]]:
+        return self.result_rows
+
+    model_config = {
+        "populate_by_name": True,
+        "json_schema_extra": {
+            "example": {
+                "dataset_id": "ds_123",
+                "operation_type": "aggregate",
+                "selected_columns": [],
+                "applied_filters": [],
+                "aggregations": [],
+                "grouping_dimensions": [],
+                "result_columns": ["total_count"],
+                "result_rows": [{"total_count": 100}],
+                "total_matching_records": 100,
+                "total_rows": 1,
+                "returned_rows": 1,
+                "applied_limit": 100,
+                "applied_offset": 0,
+                "execution_duration_ms": 4.2,
+                "warnings": [],
+                "execution_status": "success",
+            }
+        },
+    }

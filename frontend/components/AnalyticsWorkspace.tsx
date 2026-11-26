@@ -606,12 +606,20 @@ export function AnalyticsWorkspace({ dataset }: AnalyticsWorkspaceProps) {
           <div className="flex items-center justify-between p-3 rounded-lg border border-neutral-800 bg-[#19191b] text-xs">
             <div className="flex items-center gap-3">
               <span className="font-mono text-neutral-200">
-                {result.result_rows_count.toLocaleString()} rows returned
+                {(result.returned_rows ?? result.result_rows_count ?? (result.rows?.length || 0)).toLocaleString()} rows returned
               </span>
               <span className="text-neutral-500">·</span>
               <span className="text-neutral-400">
-                Analyzed {result.total_rows_analyzed.toLocaleString()} rows
+                Total matching: {(result.total_rows ?? result.total_matching_records ?? 0).toLocaleString()} rows
               </span>
+              {result.total_matching_records !== undefined && result.total_matching_records !== result.total_rows && (
+                <>
+                  <span className="text-neutral-500">·</span>
+                  <span className="text-neutral-500 text-[11px]">
+                    ({result.total_matching_records.toLocaleString()} raw records analyzed)
+                  </span>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-1.5 font-mono text-neutral-400 text-[11px]">
               <Clock className="w-3.5 h-3.5" />
@@ -752,7 +760,7 @@ export function AnalyticsWorkspace({ dataset }: AnalyticsWorkspaceProps) {
           )}
 
           {/* Result Table for Tabular / Aggregated Rows */}
-          {result.rows && result.rows.length > 0 && (
+          {((result.result_rows && result.result_rows.length > 0) || (result.rows && result.rows.length > 0)) && (
             <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
               <div className="overflow-x-auto max-h-96">
                 <table className="w-full text-left text-xs border-collapse">
@@ -766,7 +774,7 @@ export function AnalyticsWorkspace({ dataset }: AnalyticsWorkspaceProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-800/60 font-mono text-[11px] text-neutral-300">
-                    {result.rows.map((row, rIdx) => (
+                    {(result.result_rows || result.rows || []).map((row, rIdx) => (
                       <tr key={rIdx} className="hover:bg-[#202023] transition-colors">
                         {result.result_columns.map((col) => {
                           const val = row[col];

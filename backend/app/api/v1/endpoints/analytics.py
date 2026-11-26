@@ -24,6 +24,13 @@ def get_analytics_engine() -> AnalyticsEngine:
     summary="Execute Analytical Operation",
     description="Execute structured filtering, grouping, aggregation, time series, or statistical analysis.",
 )
+@router.post(
+    "/analytics",
+    response_model=AnalyticsResponse,
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+    summary="Execute Analytical Operation (Alias)",
+)
 async def analyze_dataset(
     dataset_id: str,
     request: AnalyticsRequest,

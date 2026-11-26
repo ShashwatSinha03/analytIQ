@@ -280,16 +280,22 @@ export interface AnalyticalStatistics {
 
 export interface AnalyticsResponse {
   dataset_id: string;
-  total_rows_analyzed: number;
-  result_rows_count: number;
+  operation_type?: string;
+  total_matching_records: number;
+  total_rows: number;
+  returned_rows: number;
+  total_rows_analyzed?: number;
+  result_rows_count?: number;
   result_columns: string[];
-  rows: Record<string, unknown>[];
+  result_rows?: Record<string, unknown>[];
+  rows?: Record<string, unknown>[];
   statistics?: AnalyticalStatistics | null;
   time_dimension?: TimeDimension | null;
   execution_duration_ms: number;
   applied_limit: number;
   applied_offset: number;
   warnings: string[];
+  execution_status?: string;
 }
 
 // ============================================================================

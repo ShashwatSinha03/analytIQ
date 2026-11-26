@@ -16,10 +16,10 @@ class QueryBuilder:
     """Constructs parameterized SQL queries from validated query plans."""
 
     @classmethod
-    def build_sql(cls, plan: PlannedQuery) -> Tuple[str, str, List[Any], List[Any]]:
-        """Build the main execution query and the total count query with parameters.
+    def build_sql(cls, plan: PlannedQuery) -> Tuple[str, str, str, List[Any], List[Any], List[Any]]:
+        """Build the main execution query, the total result count query, and raw matching rows count query.
 
-        Returns (main_sql, count_sql, main_params, count_params).
+        Returns (main_sql, count_sql, raw_count_sql, main_params, count_params, raw_count_params).
         """
         select_exprs: List[str] = []
         group_exprs: List[str] = []
@@ -36,11 +36,17 @@ class QueryBuilder:
             elif op == FilterOperator.IS_NOT_NULL:
                 where_clauses.append(f"{col_q} IS NOT NULL")
             elif op == FilterOperator.EQUALS:
-                where_clauses.append(f"{col_q} = ?")
-                params.append(flt.value)
+                if flt.value is None:
+                    where_clauses.append(f"{col_q} IS NULL")
+                else:
+                    where_clauses.append(f"{col_q} = ?")
+                    params.append(flt.value)
             elif op == FilterOperator.NOT_EQUALS:
-                where_clauses.append(f"({col_q} != ? OR {col_q} IS NULL)")
-                params.append(flt.value)
+                if flt.value is None:
+                    where_clauses.append(f"{col_q} IS NOT NULL")
+                else:
+                    where_clauses.append(f"({col_q} != ? OR {col_q} IS NULL)")
+                    params.append(flt.value)
             elif op == FilterOperator.GREATER_THAN:
                 where_clauses.append(f"{col_q} > ?")
                 params.append(flt.value)
@@ -60,12 +66,35 @@ class QueryBuilder:
                 where_clauses.append(f"CAST({col_q} AS VARCHAR) ILIKE ?")
                 params.append(f"{flt.value}%")
             elif op == FilterOperator.IN:
-                placeholders = ", ".join(["?"] * len(flt.value))
-                where_clauses.append(f"{col_q} IN ({placeholders})")
-                params.extend(flt.value)
+                # Handle nulls inside IN list safely
+                non_null_vals = [v for v in flt.value if v is not None]
+                has_null = len(non_null_vals) < len(flt.value)
+
+                sub_clauses = []
+                if non_null_vals:
+                    placeholders = ", ".join(["?"] * len(non_null_vals))
+                    sub_clauses.append(f"{col_q} IN ({placeholders})")
+                    params.extend(non_null_vals)
+                if has_null:
+                    sub_clauses.append(f"{col_q} IS NULL")
+
+                if sub_clauses:
+                    if len(sub_clauses) == 1:
+                        where_clauses.append(sub_clauses[0])
+                    else:
+                        where_clauses.append(f"({' OR '.join(sub_clauses)})")
+                else:
+                    where_clauses.append("1 = 0")
             elif op == FilterOperator.BETWEEN:
+                val1, val2 = flt.value[0], flt.value[1]
+                # Ensure boundary order min <= max
+                try:
+                    if val1 is not None and val2 is not None and val1 > val2:
+                        val1, val2 = val2, val1
+                except TypeError:
+                    pass
                 where_clauses.append(f"{col_q} BETWEEN ? AND ?")
-                params.extend(flt.value)
+                params.extend([val1, val2])
 
         # 2. Time Dimension
         if plan.time_dimension:
@@ -135,6 +164,10 @@ class QueryBuilder:
                 dir_str = "ASC" if s.direction.value.lower() == "asc" else "DESC"
                 order_clauses.append(f"{s_q} {dir_str}")
 
+        # Raw matching records count query (rows matching WHERE filters on dataset_table before grouping/aggregating)
+        raw_count_sql = f"SELECT COUNT(*) FROM dataset_table{where_sql}"
+        raw_count_params = list(params)
+
         # 7. Check if Group-Wise Window Ranking is Requested
         if plan.group_ranking:
             gr = plan.group_ranking
@@ -189,7 +222,7 @@ class QueryBuilder:
                 f"LIMIT ? OFFSET ?"
             )
             main_params = list(params) + [gr.top_n, plan.limit, plan.offset]
-            return main_sql, count_sql, main_params, count_params
+            return main_sql, count_sql, raw_count_sql, main_params, count_params, raw_count_params
 
         # Standard non-windowed queries
         count_sql = f"SELECT COUNT(*) FROM ({base_query}) AS count_subquery"
@@ -200,4 +233,4 @@ class QueryBuilder:
         main_sql = f"{base_query}{order_sql}{limit_sql}"
         main_params = list(params) + [plan.limit, plan.offset]
 
-        return main_sql, count_sql, main_params, count_params
+        return main_sql, count_sql, raw_count_sql, main_params, count_params, raw_count_params

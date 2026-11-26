@@ -571,6 +571,8 @@ def test_query_execution_timeout_interrupts_safely(
             lambda cls, plan: (
                 "SELECT count(*) FROM range(100000000) t1, range(100000000) t2",
                 "SELECT 1",
+                "SELECT 1",
+                [],
                 [],
                 [],
             )
@@ -604,6 +606,8 @@ def test_timed_out_query_does_not_corrupt_subsequent_request(
             lambda cls, plan: (
                 "SELECT count(*) FROM range(100000000) t1, range(100000000) t2",
                 "SELECT 1",
+                "SELECT 1",
+                [],
                 [],
                 [],
             )

@@ -150,6 +150,7 @@ class AnalyticsEngine:
                     if plan.operation_type == "correlation":
                         stat_res, result_rows, warnings = compute_correlation_analysis(con, plan)
                         duration_ms = (time.perf_counter() - start_time) * 1000.0
+                        total_cnt = stat_res.sample_size if stat_res else len(result_rows)
                         return AnalyticsResponse(
                             dataset_id=dataset_id,
                             operation_type=plan.operation_type,
@@ -161,8 +162,11 @@ class AnalyticsEngine:
                             group_ranking=None,
                             result_columns=["x_column", "y_column", "method", "sample_size", "coefficient", "p_value"],
                             result_rows=result_rows,
+                            total_matching_records=total_cnt,
                             total_rows=len(result_rows),
                             returned_rows=len(result_rows),
+                            applied_limit=plan.limit,
+                            applied_offset=plan.offset,
                             execution_duration_ms=round(duration_ms, 2),
                             warnings=warnings,
                             execution_status="success",
@@ -178,6 +182,7 @@ class AnalyticsEngine:
                             if result_rows
                             else ["group_value", "count", "mean", "median", "std", "variance", "min", "max"]
                         )
+                        total_cnt = sum(r.get("count", 0) for r in result_rows) if result_rows else 0
                         return AnalyticsResponse(
                             dataset_id=dataset_id,
                             operation_type=plan.operation_type,
@@ -189,8 +194,11 @@ class AnalyticsEngine:
                             group_ranking=None,
                             result_columns=result_cols,
                             result_rows=result_rows,
+                            total_matching_records=total_cnt,
                             total_rows=len(result_rows),
                             returned_rows=len(result_rows),
+                            applied_limit=plan.limit,
+                            applied_offset=plan.offset,
                             execution_duration_ms=round(duration_ms, 2),
                             warnings=warnings,
                             execution_status="success",
@@ -198,9 +206,19 @@ class AnalyticsEngine:
                         )
 
                     # 7. Standard SQL / Group-Ranking / Aggregation Analytical Execution
-                    main_sql, count_sql, main_params, count_params = QueryBuilder.build_sql(plan)
+                    (
+                        main_sql,
+                        count_sql,
+                        raw_count_sql,
+                        main_params,
+                        count_params,
+                        raw_count_params,
+                    ) = QueryBuilder.build_sql(plan)
 
-                    # Run total count query
+                    # Run raw matching records count query
+                    total_matching_records = con.execute(raw_count_sql, raw_count_params).fetchone()[0]
+
+                    # Run total count query (partitions/groups or filtered rows)
                     total_matched = con.execute(count_sql, count_params).fetchone()[0]
 
                     # Run main analytical query
@@ -216,6 +234,7 @@ class AnalyticsEngine:
                         cursor_description=cursor_desc,
                         raw_rows=rows,
                         total_matched_count=total_matched,
+                        total_matching_records=total_matching_records,
                         duration_ms=duration_ms,
                     )
 
