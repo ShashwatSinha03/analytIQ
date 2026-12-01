@@ -10,6 +10,9 @@ import { DataExplorer } from "@/components/DataExplorer";
 import { AnalyticsWorkspace } from "@/components/AnalyticsWorkspace";
 import { MLWorkspace } from "@/components/MLWorkspace";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
+import { SlidingTabs, TabOption } from "@/components/ui/SlidingTabs";
+import { OverviewSkeleton } from "@/components/ui/Skeleton";
+import { CommandPalette, CommandTab } from "@/components/ui/CommandPalette";
 import {
   Database,
   UploadCloud,
@@ -18,6 +21,12 @@ import {
   FileSpreadsheet,
   BarChart3,
   ShieldCheck,
+  Menu,
+  Search,
+  LayoutGrid,
+  Table2,
+  Cpu,
+  ArrowUpRight,
 } from "lucide-react";
 import { Squares } from "@/components/reactbits/Squares";
 import { SpotlightCard } from "@/components/reactbits/SpotlightCard";
@@ -28,12 +37,19 @@ type ActiveTab = "overview" | "explorer" | "analytics" | "ml" | "investigation";
 export default function Home() {
   const [datasets, setDatasets] = useState<DatasetMetadata[]>([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState<string | null>(null);
-  const [selectedDatasetDetail, setSelectedDatasetDetail] = useState<DatasetDetailResponse | null>(null);
+  const [selectedDatasetDetail, setSelectedDatasetDetail] =
+    useState<DatasetDetailResponse | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [heroDragging, setHeroDragging] = useState(false);
   const [loadingDatasets, setLoadingDatasets] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [inspectColumnName, setInspectColumnName] = useState<string | null>(null);
+  const [analyticsFilterPrefill, setAnalyticsFilterPrefill] = useState<string | null>(null);
 
   const fetchDatasets = useCallback(async () => {
     setLoadingDatasets(true);
@@ -51,10 +67,22 @@ export default function Home() {
     fetchDatasets();
   }, [fetchDatasets]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const loadDatasetDetail = useCallback(async (id: string) => {
     setSelectedDatasetId(id);
     setLoadingDetail(true);
     setError(null);
+    setInspectColumnName(null);
     try {
       const res = await getDatasetDetail(id);
       setSelectedDatasetDetail(res);
@@ -82,149 +110,197 @@ export default function Home() {
 
   const handleUploadSuccess = (data: DatasetDetailResponse) => {
     setIsUploadOpen(false);
-    setDatasets((prev) => [data.metadata, ...prev.filter((d) => d.dataset_id !== data.metadata.dataset_id)]);
+    setDroppedFile(null);
+    setDatasets((prev) => [
+      data.metadata,
+      ...prev.filter((d) => d.dataset_id !== data.metadata.dataset_id),
+    ]);
     setSelectedDatasetId(data.metadata.dataset_id);
     setSelectedDatasetDetail(data);
     setActiveTab("overview");
   };
 
+  const handleHeroDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setHeroDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      setDroppedFile(e.dataTransfer.files[0]);
+      setIsUploadOpen(true);
+    }
+  };
+
+  const workspaceTabs: TabOption<ActiveTab>[] = [
+    { id: "overview", label: "Overview", icon: <LayoutGrid className="w-3.5 h-3.5" /> },
+    { id: "explorer", label: "Raw Data", icon: <Table2 className="w-3.5 h-3.5" /> },
+    { id: "analytics", label: "Analytics", icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: "ml", label: "ML Studio", icon: <Cpu className="w-3.5 h-3.5" /> },
+    {
+      id: "investigation",
+      label: "Investigate",
+      icon: <BrainCircuit className="w-3.5 h-3.5" />,
+      accent: true,
+    },
+  ];
+
   return (
-    <div className="flex h-screen bg-[#141415] text-neutral-100 overflow-hidden font-sans antialiased">
+    <div className="flex h-screen bg-[#070709] text-[#F4F4F6] overflow-hidden font-sans antialiased">
       {/* Left Navigation Sidebar */}
       <Sidebar
         datasets={datasets}
         selectedDatasetId={selectedDatasetId}
         onSelectDataset={(id) => loadDatasetDetail(id)}
-        onOpenUploadModal={() => setIsUploadOpen(true)}
+        onOpenUploadModal={() => {
+          setDroppedFile(null);
+          setIsUploadOpen(true);
+        }}
         onDeleteDataset={handleDeleteDataset}
+        onOpenCommandPalette={() => setCommandOpen(true)}
+        onGoHome={() => {
+          setSelectedDatasetId(null);
+          setSelectedDatasetDetail(null);
+          setActiveTab("overview");
+        }}
         loading={loadingDatasets}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       {/* Main Content Workspace Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Top Header Bar */}
-        <header className="h-16 px-6 border-b border-neutral-800 bg-[#0f0f10] flex items-center justify-between shrink-0">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+        {/* Glass Top Header Bar */}
+        <header className="h-16 px-4 sm:px-6 border-b border-white/[0.07] bg-[#0C0C0F]/90 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open dataset sidebar"
+              className="lg:hidden p-2 rounded-lg cred-well text-[#A1A1AA] hover:text-white"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
             {selectedDatasetDetail ? (
               <div className="flex items-center gap-2.5 min-w-0">
-                <FileSpreadsheet className="w-5 h-5 text-neutral-400 shrink-0" />
+                <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-400/20 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-4 h-4 text-sky-400" />
+                </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-neutral-100 truncate" title={selectedDatasetDetail.metadata.original_filename}>
+                    <span
+                      className="font-display font-bold text-sm text-[#F4F4F6] truncate"
+                      title={selectedDatasetDetail.metadata.original_filename}
+                    >
                       {selectedDatasetDetail.metadata.original_filename}
                     </span>
-                    <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-400">
+                    <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[#A1A1AA]">
                       {selectedDatasetDetail.metadata.file_format}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-neutral-400">
-                    {selectedDatasetDetail.metadata.row_count.toLocaleString()} rows · {selectedDatasetDetail.metadata.column_count} cols
+                  <div className="text-[11px] font-mono text-[#71717A] tabular-nums">
+                    {selectedDatasetDetail.metadata.row_count.toLocaleString()} rows ·{" "}
+                    {selectedDatasetDetail.metadata.column_count} cols
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm text-neutral-100">AnalytIQ Workspace</span>
+              <div className="flex items-center gap-2.5">
+                <span className="font-display font-bold text-sm text-[#F4F4F6]">
+                  Analytical Workbench
+                </span>
+                <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                  Deterministic Engine
+                </span>
               </div>
             )}
           </div>
 
           {/* Right Header Navigation & Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             {selectedDatasetDetail ? (
-              <div className="flex items-center gap-1 bg-[#141415] border border-neutral-800 rounded-lg p-1 text-xs">
+              <SlidingTabs
+                tabs={workspaceTabs}
+                activeTab={activeTab}
+                onChange={(t) => setActiveTab(t)}
+              />
+            ) : (
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setActiveTab("overview")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                    activeTab === "overview"
-                      ? "bg-[#232325] text-neutral-100 shadow-sm"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono text-[#A1A1AA] hover:text-white cred-well rounded-lg transition-colors tactile-btn"
                 >
-                  Overview
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Quick Jump</span>
+                  <kbd className="text-[10px] px-1 rounded bg-white/5 border border-white/10">
+                    ⌘K
+                  </kbd>
                 </button>
                 <button
-                  onClick={() => setActiveTab("explorer")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                    activeTab === "explorer"
-                      ? "bg-[#232325] text-neutral-100 shadow-sm"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
+                  type="button"
+                  onClick={() => {
+                    setDroppedFile(null);
+                    setIsUploadOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn"
                 >
-                  Raw Data
-                </button>
-                <button
-                  onClick={() => setActiveTab("analytics")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                    activeTab === "analytics"
-                      ? "bg-[#232325] text-neutral-100 shadow-sm"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  Analytics
-                </button>
-                <button
-                  onClick={() => setActiveTab("ml")}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                    activeTab === "ml"
-                      ? "bg-[#232325] text-neutral-100 shadow-sm"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  ML Engine
-                </button>
-                <button
-                  onClick={() => setActiveTab("investigation")}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors flex items-center gap-1.5 ${
-                    activeTab === "investigation"
-                      ? "bg-neutral-100 text-neutral-900 shadow-sm"
-                      : "text-neutral-300 hover:text-neutral-100"
-                  }`}
-                >
-                  <BrainCircuit className="w-3.5 h-3.5" />
-                  <span>Investigate</span>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>Upload Dataset</span>
                 </button>
               </div>
-            ) : (
-              <button
-                onClick={() => setIsUploadOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors"
-              >
-                <UploadCloud className="w-4 h-4" />
-                <span>Upload Dataset</span>
-              </button>
             )}
           </div>
         </header>
 
         {/* Scrollable Viewport Body */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           {error && (
-            <div className="mb-6 p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs">
-              {error}
+            <div
+              role="alert"
+              className="mb-6 p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/25 text-rose-300 text-xs flex items-center justify-between gap-2"
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="text-[11px] font-mono text-rose-200 hover:underline"
+              >
+                Dismiss
+              </button>
             </div>
           )}
 
           {loadingDetail ? (
-            <div className="h-64 flex flex-col items-center justify-center text-xs text-neutral-400 space-y-2">
-              <div className="w-5 h-5 border-2 border-neutral-600 border-t-neutral-200 rounded-full animate-spin" />
-              <span>Loading dataset schema and profile...</span>
+            <div className="max-w-7xl mx-auto">
+              <OverviewSkeleton />
             </div>
           ) : selectedDatasetDetail ? (
-            <div>
+            <div className="max-w-7xl mx-auto animate-fade-up">
               {activeTab === "overview" && (
                 <DatasetOverview
                   dataset={selectedDatasetDetail}
+                  initialInspectColumn={inspectColumnName}
+                  onClearInitialInspect={() => setInspectColumnName(null)}
                   onNavigateToExplorer={() => setActiveTab("explorer")}
-                  onNavigateToAnalytics={() => setActiveTab("analytics")}
+                  onNavigateToAnalytics={(colName?: string) => {
+                    if (colName) setAnalyticsFilterPrefill(colName);
+                    setActiveTab("analytics");
+                  }}
                   onNavigateToInvestigation={() => setActiveTab("investigation")}
                 />
               )}
               {activeTab === "explorer" && (
-                <DataExplorer datasetId={selectedDatasetDetail.metadata.dataset_id} />
+                <DataExplorer
+                  datasetId={selectedDatasetDetail.metadata.dataset_id}
+                  datasetName={selectedDatasetDetail.metadata.original_filename}
+                />
               )}
               {activeTab === "analytics" && (
-                <AnalyticsWorkspace dataset={selectedDatasetDetail} />
+                <AnalyticsWorkspace
+                  dataset={selectedDatasetDetail}
+                  prefillFilterColumn={analyticsFilterPrefill}
+                  onClearPrefill={() => setAnalyticsFilterPrefill(null)}
+                />
               )}
               {activeTab === "ml" && (
                 <MLWorkspace dataset={selectedDatasetDetail} />
@@ -234,156 +310,238 @@ export default function Home() {
               )}
             </div>
           ) : (
-            /* Landing Dashboard */
-            <div className="max-w-5xl mx-auto space-y-8 py-4">
-              {/* Hero Banner */}
-              <div className="relative overflow-hidden p-8 rounded-xl border border-neutral-800 bg-[#19191b] space-y-4">
-                <div className="absolute inset-0 pointer-events-auto opacity-70">
+            /* CRED × Swiggy Landing Dashboard */
+            <div className="max-w-6xl mx-auto space-y-8 py-2 animate-fade-up">
+              {/* Interactive Hero Banner with Dropzone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setHeroDragging(true);
+                }}
+                onDragLeave={() => setHeroDragging(false)}
+                onDrop={handleHeroDrop}
+                className={`relative overflow-hidden p-8 sm:p-10 rounded-2xl cred-card transition-all duration-300 ${
+                  heroDragging
+                    ? "border-sky-400/60 ring-2 ring-sky-400/20 scale-[1.005]"
+                    : ""
+                }`}
+              >
+                <div className="absolute inset-0 pointer-events-auto opacity-65">
                   <Squares
-                    speed={0.25}
-                    squareSize={38}
+                    speed={0.22}
+                    squareSize={40}
                     direction="diagonal"
-                    borderColor="#232326"
-                    hoverFillColor="#2a2a2e"
+                    borderColor="rgba(255, 255, 255, 0.045)"
+                    hoverFillColor="rgba(255, 255, 255, 0.05)"
                   />
                 </div>
-                <div className="relative z-10 space-y-4">
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#141415]/90 border border-neutral-800 text-[11px] font-mono text-neutral-400 backdrop-blur-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
-                    <ShinyText text="AnalytIQ Core Operational" speed={4} />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.08),transparent_50%),radial-gradient(circle_at_center,transparent_30%,#0b0b0e_95%)]"
+                />
+
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                  <div className="space-y-4 max-w-2xl">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full cred-well text-[11px] font-mono text-[#A1A1AA]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse motion-reduce:animate-none" />
+                      <ShinyText text="AnalytIQ Deterministic Engine Ready" speed={4} />
+                    </div>
+
+                    <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#F4F4F6] leading-[1.12]">
+                      Hardware-grade precision for{" "}
+                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-200 to-neutral-400">
+                        evidence-backed data science.
+                      </span>
+                    </h1>
+
+                    <p className="text-sm text-[#A1A1AA] leading-relaxed max-w-xl">
+                      Inspect distributions, run exact DuckDB aggregations, isolate ML anomalies, and compile audited investigation DAGs—every number traced to sample size and latency.
+                    </p>
+
+                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDroppedFile(null);
+                          setIsUploadOpen(true);
+                        }}
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff,0_10px_28px_-10px_rgba(255,255,255,0.4)] transition-all tactile-btn"
+                      >
+                        <UploadCloud className="w-4 h-4" />
+                        <span>Upload CSV or XLSX</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCommandOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg cred-well text-[#D4D4D8] hover:text-white hover:border-white/15 transition-all tactile-btn"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        <span>Search Vault (⌘K)</span>
+                      </button>
+                    </div>
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-100 max-w-3xl">
-                    Autonomous Data Investigation &amp; Statistical Verification
-                  </h1>
-                  <p className="text-sm text-neutral-400 leading-relaxed max-w-2xl">
-                    Formulate natural language analytical hypotheses. AnalytIQ compiles deterministic query DAGs, runs statistical comparisons and ML anomaly models, and generates evidence-backed reports.
-                  </p>
-                  <div className="pt-2 flex items-center gap-3">
-                    <button
-                      onClick={() => setIsUploadOpen(true)}
-                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors shadow-sm"
-                    >
-                      <UploadCloud className="w-4 h-4" />
-                      <span>Upload CSV or XLSX Dataset</span>
-                    </button>
-                  </div>
+
+                  {/* Embedded Drag-Drop Target Tile */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDroppedFile(null);
+                      setIsUploadOpen(true);
+                    }}
+                    className="lg:w-72 shrink-0 rounded-xl border border-dashed border-white/15 hover:border-white/30 bg-[#0A0A0D]/80 backdrop-blur-md p-6 text-center space-y-2.5 transition-all tactile-btn group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center mx-auto text-[#D4D4D8] group-hover:scale-105 transition-transform">
+                      <UploadCloud className="w-5 h-5 text-sky-400" />
+                    </div>
+                    <div className="text-xs font-semibold text-[#F4F4F6]">
+                      {heroDragging ? "Release to profile dataset" : "Drop CSV or XLSX here"}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#71717A]">
+                      Instant schema · Null profiling · Up to 50 MB
+                    </div>
+                  </button>
                 </div>
               </div>
 
               {/* Core Engine Pillars */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <SpotlightCard
-                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
-                  spotlightColor="rgba(255, 255, 255, 0.05)"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-                    <BarChart3 className="w-4 h-4" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <SpotlightCard spotlightColor="rgba(56, 189, 248, 0.08)">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-400/20 flex items-center justify-center text-sky-400">
+                        <BarChart3 className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                        DuckDB SQL
+                      </span>
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#F4F4F6]">
+                      Deterministic Analytics
+                    </div>
+                    <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                      Parameterized aggregations, null-safe filters, window rankings, and SciPy correlations with exact matching vs. returned row provenance.
+                    </p>
                   </div>
-                  <div className="text-sm font-semibold text-neutral-200">
-                    Deterministic Analytics
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    DuckDB-compiled aggregations, group rankings, Pearson/Spearman correlations, and distribution profiling with statistical caveat warnings.
-                  </p>
                 </SpotlightCard>
 
-                <SpotlightCard
-                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
-                  spotlightColor="rgba(255, 255, 255, 0.05)"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                    <BrainCircuit className="w-4 h-4" />
+                <SpotlightCard spotlightColor="rgba(129, 140, 248, 0.09)">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400">
+                        <BrainCircuit className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                        Scikit-Learn
+                      </span>
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#F4F4F6]">
+                      Unsupervised ML Studio
+                    </div>
+                    <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                      Isolation Forest and Robust Z-Score anomaly plots paired with K-Means/DBSCAN clustering and Silhouette validity scoring.
+                    </p>
                   </div>
-                  <div className="text-sm font-semibold text-neutral-200">
-                    Unsupervised ML Engine
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    Isolation Forest anomaly scoring with heuristic feature rankings, and k-means clustering evaluated with silhouette validity checks.
-                  </p>
                 </SpotlightCard>
 
-                <SpotlightCard
-                  className="p-4 rounded-xl border border-neutral-800 bg-[#19191b] space-y-2.5"
-                  spotlightColor="rgba(255, 255, 255, 0.05)"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                    <ShieldCheck className="w-4 h-4" />
+                <SpotlightCard spotlightColor="rgba(16, 185, 129, 0.08)">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-400/20 flex items-center justify-center text-emerald-400">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                        Verified DAG
+                      </span>
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#F4F4F6]">
+                      Autonomous Verification
+                    </div>
+                    <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                      Natural-language questions compile into audited multi-step DAGs anchored directly to verifiable numerical evidence records.
+                    </p>
                   </div>
-                  <div className="text-sm font-semibold text-neutral-200">
-                    Autonomous Verification
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    Multi-step analytical DAG execution from natural-language queries, verified against deterministic ground-truth calculation outputs.
-                  </p>
                 </SpotlightCard>
               </div>
 
-              {/* Uploaded Datasets Table / Cards */}
-              <div className="space-y-3">
+              {/* Dataset Vault Cards */}
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                    Uploaded Datasets ({datasets.length})
+                  <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#A1A1AA]">
+                    Dataset Vault ({datasets.length})
                   </h2>
-                  <span className="text-[11px] text-neutral-400">
-                    Select a dataset to begin exploration and analysis
+                  <span className="text-[11px] font-mono text-[#71717A]">
+                    Select a dataset to launch the workbench
                   </span>
                 </div>
 
                 {datasets.length === 0 ? (
-                  <div className="p-8 rounded-lg border border-neutral-800 bg-[#19191b] text-center space-y-3">
-                    <Database className="w-8 h-8 mx-auto text-neutral-400" />
-                    <div className="text-sm font-medium text-neutral-200">No datasets found</div>
-                    <p className="text-xs text-neutral-400 max-w-sm mx-auto">
-                      Upload your tabular dataset to inspect column distributions, compute correlations, run ML clustering, or initiate an autonomous investigation.
+                  <div className="p-10 rounded-xl cred-card text-center space-y-3">
+                    <Database className="w-8 h-8 mx-auto text-[#71717A]" />
+                    <div className="font-display text-sm font-semibold text-[#F4F4F6]">
+                      No datasets in vault yet
+                    </div>
+                    <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
+                      Upload a CSV or XLSX file to explore column distributions, compute statistics, or initiate an AI investigation.
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     {datasets.map((ds) => (
                       <SpotlightCard
                         key={ds.dataset_id}
+                        interactive
                         onClick={() => loadDatasetDetail(ds.dataset_id)}
-                        className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] cursor-pointer space-y-3 group"
+                        className="cursor-pointer group"
                         spotlightColor="rgba(255, 255, 255, 0.06)"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-neutral-200 truncate group-hover:text-white" title={ds.original_filename}>
-                              {ds.original_filename}
+                        <div className="space-y-3.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="font-display text-sm font-bold text-[#F4F4F6] truncate group-hover:text-white"
+                                  title={ds.original_filename}
+                                >
+                                  {ds.original_filename}
+                                </span>
+                                <ArrowUpRight className="w-3.5 h-3.5 text-[#71717A] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                              </div>
+                              <div className="text-[11px] font-mono text-[#71717A] mt-0.5">
+                                Uploaded {new Date(ds.upload_timestamp).toLocaleDateString()}
+                              </div>
                             </div>
-                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
-                              Uploaded {new Date(ds.upload_timestamp).toLocaleDateString()}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteDataset(ds.dataset_id);
+                              }}
+                              aria-label={`Delete ${ds.original_filename}`}
+                              className="text-[#71717A] hover:text-rose-400 p-1 rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                              title="Delete dataset"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteDataset(ds.dataset_id);
-                            }}
-                            className="text-neutral-400 hover:text-rose-400 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                            title="Delete dataset"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
 
-                        <div className="pt-2 border-t border-neutral-800/80 grid grid-cols-3 gap-2 text-center text-xs font-mono">
-                          <div className="p-1.5 rounded bg-[#141415]">
-                            <div className="text-[10px] text-neutral-400">Rows</div>
-                            <div className="font-semibold text-neutral-200 mt-0.5">
-                              {ds.row_count.toLocaleString()}
+                          <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+                            <div className="p-2 rounded-lg cred-well">
+                              <div className="text-[10px] text-[#71717A]">ROWS</div>
+                              <div className="font-semibold text-[#F4F4F6] mt-0.5 tabular-nums">
+                                {ds.row_count.toLocaleString()}
+                              </div>
                             </div>
-                          </div>
-                          <div className="p-1.5 rounded bg-[#141415]">
-                            <div className="text-[10px] text-neutral-400">Cols</div>
-                            <div className="font-semibold text-neutral-200 mt-0.5">
-                              {ds.column_count}
+                            <div className="p-2 rounded-lg cred-well">
+                              <div className="text-[10px] text-[#71717A]">COLS</div>
+                              <div className="font-semibold text-[#F4F4F6] mt-0.5 tabular-nums">
+                                {ds.column_count}
+                              </div>
                             </div>
-                          </div>
-                          <div className="p-1.5 rounded bg-[#141415]">
-                            <div className="text-[10px] text-neutral-400">Format</div>
-                            <div className="font-semibold text-neutral-200 mt-0.5 uppercase">
-                              {ds.file_format}
+                            <div className="p-2 rounded-lg cred-well">
+                              <div className="text-[10px] text-[#71717A]">FORMAT</div>
+                              <div className="font-semibold text-sky-400 mt-0.5 uppercase">
+                                {ds.file_format}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -400,8 +558,28 @@ export default function Home() {
       {/* Dataset Upload Modal */}
       <DatasetUploadModal
         isOpen={isUploadOpen}
-        onClose={() => setIsUploadOpen(false)}
+        onClose={() => {
+          setIsUploadOpen(false);
+          setDroppedFile(null);
+        }}
         onSuccess={handleUploadSuccess}
+        initialFile={droppedFile}
+      />
+
+      {/* Global Command Palette */}
+      <CommandPalette
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        datasets={datasets}
+        activeDatasetId={selectedDatasetId}
+        activeColumns={selectedDatasetDetail?.profile.columns ?? []}
+        onSelectDataset={(id) => loadDatasetDetail(id)}
+        onSelectTab={(tab: CommandTab) => setActiveTab(tab)}
+        onOpenUpload={() => {
+          setDroppedFile(null);
+          setIsUploadOpen(true);
+        }}
+        onInspectColumn={(colName) => setInspectColumnName(colName)}
       />
     </div>
   );

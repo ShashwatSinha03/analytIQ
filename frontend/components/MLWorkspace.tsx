@@ -1,24 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { detectAnomalies, clusterDataset } from "@/lib/api";
 import {
   DatasetDetailResponse,
   AnomalyDetectionRequest,
   AnomalyDetectionResponse,
+  AnomalyRecord,
   ClusteringRequest,
   ClusteringResponse,
+  ClusterAssignmentRecord,
 } from "@/types/api";
 import {
   AlertTriangle,
   Play,
-  Clock,
   Sparkles,
   PieChart,
   ShieldAlert,
   Info,
   CheckCircle2,
 } from "lucide-react";
+import { SlidingTabs, TabOption } from "@/components/ui/SlidingTabs";
+import { SpotlightCard } from "@/components/reactbits/SpotlightCard";
+import { ChartSkeleton } from "@/components/ui/Skeleton";
+import { InspectorDrawer } from "@/components/ui/InspectorDrawer";
+import { ScatterPlot2D, ScatterPoint } from "@/components/charts/ScatterPlot2D";
 
 interface MLWorkspaceProps {
   dataset: DatasetDetailResponse;
@@ -28,32 +34,73 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
   const { metadata, profile } = dataset;
   const [activeTab, setActiveTab] = useState<"anomalies" | "clustering">("anomalies");
 
-  const numericColumns = profile.columns.filter((c) => c.inferred_type === "numeric").map((c) => c.name);
-  const allColumns = profile.columns.map((c) => c.name);
+  const numericColumns = useMemo(
+    () =>
+      profile.columns
+        .filter((c) => c.inferred_type === "numeric")
+        .map((c) => c.name),
+    [profile.columns]
+  );
 
   // Anomaly Detection State
-  const [anomalyAlgo, setAnomalyAlgo] = useState<"isolation_forest" | "robust_zscore">("isolation_forest");
-  const [anomalyFeatures, setAnomalyFeatures] = useState<string[]>(numericColumns.slice(0, 4));
+  const [anomalyAlgo, setAnomalyAlgo] = useState<
+    "isolation_forest" | "robust_zscore"
+  >("isolation_forest");
+  const [anomalyFeatures, setAnomalyFeatures] = useState<string[]>(
+    numericColumns.slice(0, 4)
+  );
   const [contamination, setContamination] = useState<number>(0.05);
-  const [anomalyScaling, setAnomalyScaling] = useState<"standard" | "robust" | "minmax" | "none">("robust");
-  const [anomalyMissing, setAnomalyMissing] = useState<"drop" | "median_impute" | "zero_impute">("median_impute");
+  const [anomalyScaling, setAnomalyScaling] = useState<
+    "standard" | "robust" | "minmax" | "none"
+  >("robust");
+  const [anomalyMissing, setAnomalyMissing] = useState<
+    "drop" | "median_impute" | "zero_impute"
+  >("median_impute");
   const [anomalyLoading, setAnomalyLoading] = useState(false);
   const [anomalyError, setAnomalyError] = useState<string | null>(null);
-  const [anomalyResult, setAnomalyResult] = useState<AnomalyDetectionResponse | null>(null);
+  const [anomalyResult, setAnomalyResult] =
+    useState<AnomalyDetectionResponse | null>(null);
+  const [anomAxisX, setAnomAxisX] = useState<string>(numericColumns[0] || "");
+  const [anomAxisY, setAnomAxisY] = useState<string>(
+    numericColumns[1] || numericColumns[0] || ""
+  );
+  const [inspectedAnomaly, setInspectedAnomaly] = useState<AnomalyRecord | null>(
+    null
+  );
 
   // Clustering State
   const [clusterAlgo, setClusterAlgo] = useState<"kmeans" | "dbscan">("kmeans");
-  const [clusterFeatures, setClusterFeatures] = useState<string[]>(numericColumns.slice(0, 4));
+  const [clusterFeatures, setClusterFeatures] = useState<string[]>(
+    numericColumns.slice(0, 4)
+  );
   const [kClusters, setKClusters] = useState<number>(3);
   const [eps, setEps] = useState<number>(0.5);
   const [minSamples, setMinSamples] = useState<number>(5);
-  const [clusterScaling, setClusterScaling] = useState<"standard" | "robust" | "minmax" | "none">("standard");
-  const [clusterMissing, setClusterMissing] = useState<"drop" | "median_impute" | "zero_impute">("median_impute");
+  const [clusterScaling, setClusterScaling] = useState<
+    "standard" | "robust" | "minmax" | "none"
+  >("standard");
+  const [clusterMissing, setClusterMissing] = useState<
+    "drop" | "median_impute" | "zero_impute"
+  >("median_impute");
   const [clusterLoading, setClusterLoading] = useState(false);
   const [clusterError, setClusterError] = useState<string | null>(null);
-  const [clusterResult, setClusterResult] = useState<ClusteringResponse | null>(null);
+  const [clusterResult, setClusterResult] = useState<ClusteringResponse | null>(
+    null
+  );
+  const [clusterAxisX, setClusterAxisX] = useState<string>(
+    numericColumns[0] || ""
+  );
+  const [clusterAxisY, setClusterAxisY] = useState<string>(
+    numericColumns[1] || numericColumns[0] || ""
+  );
+  const [inspectedAssignment, setInspectedAssignment] =
+    useState<ClusterAssignmentRecord | null>(null);
 
-  const toggleFeature = (list: string[], setList: (val: string[]) => void, item: string) => {
+  const toggleFeature = (
+    list: string[],
+    setList: (val: string[]) => void,
+    item: string
+  ) => {
     if (list.includes(item)) {
       setList(list.filter((x) => x !== item));
     } else {
@@ -67,10 +114,15 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
     setAnomalyResult(null);
 
     try {
+      const chosen =
+        anomalyFeatures.length > 0 ? anomalyFeatures : numericColumns;
+      if (chosen[0]) setAnomAxisX(chosen[0]);
+      if (chosen[1] ?? chosen[0]) setAnomAxisY(chosen[1] ?? chosen[0]);
+
       const req: AnomalyDetectionRequest = {
         algorithm: anomalyAlgo,
         features: anomalyFeatures.length > 0 ? anomalyFeatures : null,
-        contamination: contamination,
+        contamination,
         scaling: anomalyScaling,
         missing_value_strategy: anomalyMissing,
         limit: 100,
@@ -79,7 +131,9 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
       const res = await detectAnomalies(metadata.dataset_id, req);
       setAnomalyResult(res);
     } catch (err: unknown) {
-      setAnomalyError(err instanceof Error ? err.message : "Failed to run anomaly detection.");
+      setAnomalyError(
+        err instanceof Error ? err.message : "Failed to run anomaly detection."
+      );
     } finally {
       setAnomalyLoading(false);
     }
@@ -91,6 +145,11 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
     setClusterResult(null);
 
     try {
+      const chosen =
+        clusterFeatures.length > 0 ? clusterFeatures : numericColumns;
+      if (chosen[0]) setClusterAxisX(chosen[0]);
+      if (chosen[1] ?? chosen[0]) setClusterAxisY(chosen[1] ?? chosen[0]);
+
       const req: ClusteringRequest = {
         algorithm: clusterAlgo,
         features: clusterFeatures.length > 0 ? clusterFeatures : null,
@@ -100,99 +159,154 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
         scaling: clusterScaling,
         missing_value_strategy: clusterMissing,
         compute_evaluation: true,
-        limit: 100,
+        limit: 120,
       };
 
       const res = await clusterDataset(metadata.dataset_id, req);
       setClusterResult(res);
     } catch (err: unknown) {
-      setClusterError(err instanceof Error ? err.message : "Failed to run clustering.");
+      setClusterError(
+        err instanceof Error ? err.message : "Failed to run clustering."
+      );
     } finally {
       setClusterLoading(false);
     }
   };
 
+  const mlTabs: TabOption<"anomalies" | "clustering">[] = [
+    {
+      id: "anomalies",
+      label: "Anomaly Detection",
+      icon: <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />,
+    },
+    {
+      id: "clustering",
+      label: "Unsupervised Clustering",
+      icon: <PieChart className="w-3.5 h-3.5 text-purple-400" />,
+    },
+  ];
+
+  const anomalyScatterPoints = useMemo<ScatterPoint[]>(() => {
+    if (!anomalyResult || !anomAxisX || !anomAxisY) return [];
+    return anomalyResult.anomalies
+      .map((a) => ({
+        id: `anom-${a.row_index}`,
+        x: Number(a.original_features[anomAxisX]),
+        y: Number(a.original_features[anomAxisY]),
+        label: `Row #${a.row_index}`,
+        isHighlight: true,
+        detailText: `Score: ${a.anomaly_score.toFixed(3)}`,
+      }))
+      .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  }, [anomalyResult, anomAxisX, anomAxisY]);
+
+  const clusterScatterPoints = useMemo<ScatterPoint[]>(() => {
+    if (!clusterResult || !clusterAxisX || !clusterAxisY) return [];
+    return clusterResult.sample_assignments
+      .map((a) => ({
+        id: `clust-${a.row_index}`,
+        x: Number(a.original_features[clusterAxisX]),
+        y: Number(a.original_features[clusterAxisY]),
+        label: `Row #${a.row_index}`,
+        groupId: a.cluster_id,
+        isNoise: a.is_noise,
+        detailText: a.is_noise ? "Noise" : `Cluster ${a.cluster_id}`,
+      }))
+      .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  }, [clusterResult, clusterAxisX, clusterAxisY]);
+
   return (
     <div className="space-y-6">
-      {/* Tab Switcher */}
-      <div className="flex border-b border-neutral-800 gap-1 text-xs font-medium">
-        <button
-          onClick={() => setActiveTab("anomalies")}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-t transition-colors ${
-            activeTab === "anomalies"
-              ? "bg-[#19191b] border-t border-l border-r border-neutral-800 text-neutral-100"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
-        >
-          <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-          <span>Anomaly Detection</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("clustering")}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-t transition-colors ${
-            activeTab === "clustering"
-              ? "bg-[#19191b] border-t border-l border-r border-neutral-800 text-neutral-100"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
-        >
-          <PieChart className="w-3.5 h-3.5 text-blue-400" />
-          <span>Clustering &amp; Segmentation</span>
-        </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <SlidingTabs
+          tabs={mlTabs}
+          activeTab={activeTab}
+          onChange={(t) => setActiveTab(t)}
+          ariaLabel="Machine Learning mode"
+        />
+        <span className="text-[11px] font-mono text-[#71717A]">
+          Scikit-learn pipeline · Click plotted points or rows for diagnostics
+        </span>
       </div>
 
       {/* ANOMALY DETECTION TAB */}
       {activeTab === "anomalies" && (
         <div className="space-y-6">
-          {/* Controls Box */}
-          <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="p-5 rounded-xl cred-card space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Algorithm</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Detection Algorithm
+                </label>
                 <select
                   value={anomalyAlgo}
-                  onChange={(e) => setAnomalyAlgo(e.target.value as "isolation_forest" | "robust_zscore")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setAnomalyAlgo(
+                      e.target.value as "isolation_forest" | "robust_zscore"
+                    )
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
-                  <option value="isolation_forest">Isolation Forest (Multivariate)</option>
-                  <option value="robust_zscore">Robust MAD Z-score (Univariate)</option>
+                  <option value="isolation_forest">
+                    Isolation Forest (Multivariate)
+                  </option>
+                  <option value="robust_zscore">
+                    Robust Z-Score (MAD Univariate)
+                  </option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Contamination Rate</label>
-                <select
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  <span>Contamination</span>
+                  <span className="text-rose-400 font-semibold tabular-nums">
+                    {(contamination * 100).toFixed(0)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.01}
+                  max={0.2}
+                  step={0.01}
                   value={contamination}
                   onChange={(e) => setContamination(Number(e.target.value))}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
-                >
-                  <option value={0.01}>1% (Conservative)</option>
-                  <option value={0.03}>3%</option>
-                  <option value={0.05}>5% (Standard)</option>
-                  <option value={0.1}>10% (Permissive)</option>
-                </select>
+                  aria-label="Contamination fraction"
+                  className="w-full accent-rose-400 cursor-pointer mt-1.5"
+                />
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Feature Scaling</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Feature Scaling
+                </label>
                 <select
                   value={anomalyScaling}
-                  onChange={(e) => setAnomalyScaling(e.target.value as "standard" | "robust" | "minmax" | "none")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setAnomalyScaling(
+                      e.target.value as "standard" | "robust" | "minmax" | "none"
+                    )
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
-                  <option value="robust">Robust (Median / IQR)</option>
+                  <option value="robust">Robust (Median/IQR)</option>
                   <option value="standard">Standard (Z-score)</option>
                   <option value="minmax">MinMax [0, 1]</option>
-                  <option value="none">None (Raw)</option>
+                  <option value="none">None</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Missing Values</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Missing Values
+                </label>
                 <select
                   value={anomalyMissing}
-                  onChange={(e) => setAnomalyMissing(e.target.value as "drop" | "median_impute" | "zero_impute")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setAnomalyMissing(
+                      e.target.value as "drop" | "median_impute" | "zero_impute"
+                    )
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="median_impute">Median Impute</option>
                   <option value="drop">Drop Incomplete Rows</option>
@@ -201,23 +315,35 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
             </div>
 
-            {/* Feature Selection Checklist */}
-            <div className="space-y-1.5 pt-2 border-t border-neutral-800/80">
-              <div className="text-[11px] font-mono text-neutral-400 flex items-center justify-between">
-                <span>Selected Features ({anomalyFeatures.length} of {numericColumns.length}):</span>
-                <span className="text-[10px] text-neutral-400">Select numeric dimensions for outlier detection</span>
+            {/* Feature Pills */}
+            <div className="space-y-2 pt-3 border-t border-white/[0.07]">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] flex items-center justify-between">
+                <span>
+                  Numeric Features ({anomalyFeatures.length} of{" "}
+                  {numericColumns.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAnomalyFeatures(numericColumns)}
+                  className="text-sky-400 hover:underline lowercase"
+                >
+                  select all numeric
+                </button>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1 rounded bg-[#141415] border border-neutral-800/80">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-lg cred-well">
                 {numericColumns.map((col) => {
                   const isChecked = anomalyFeatures.includes(col);
                   return (
                     <button
                       key={col}
-                      onClick={() => toggleFeature(anomalyFeatures, setAnomalyFeatures, col)}
-                      className={`text-xs px-2 py-1 rounded border transition-colors ${
+                      type="button"
+                      onClick={() =>
+                        toggleFeature(anomalyFeatures, setAnomalyFeatures, col)
+                      }
+                      className={`text-[11px] font-mono px-2.5 py-1 rounded-md border transition-colors tactile-btn ${
                         isChecked
-                          ? "bg-neutral-800 border-neutral-600 text-neutral-100"
-                          : "bg-transparent border-neutral-800/80 text-neutral-400 hover:text-neutral-300"
+                          ? "bg-[#22222A] border-white/25 text-[#F4F4F6]"
+                          : "bg-transparent border-white/[0.07] text-[#71717A] hover:text-[#D4D4D8]"
                       }`}
                     >
                       {col}
@@ -227,80 +353,95 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
             </div>
 
-            {/* Run Button */}
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-neutral-400">
-                Deterministic ML engine running scikit-learn &amp; SciPy.
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] font-mono text-[#71717A]">
+                Computes ranked outlier drivers and feature-level z-score attribution.
               </span>
               <button
+                type="button"
                 onClick={handleRunAnomalies}
-                disabled={anomalyLoading || anomalyFeatures.length === 0}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors disabled:opacity-50"
+                disabled={anomalyLoading || numericColumns.length === 0}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{anomalyLoading ? "Detecting Outliers..." : "Detect Anomalies"}</span>
+                <span>
+                  {anomalyLoading ? "Scanning Anomalies..." : "Detect Anomalies"}
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Anomaly Error */}
           {anomalyError && (
-            <div className="p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs flex items-center gap-2">
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/25 text-rose-300 text-xs flex items-center gap-2"
+            >
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{anomalyError}</span>
             </div>
           )}
 
-          {/* Anomaly Results Display */}
-          {anomalyResult && (
-            <div className="space-y-4">
-              {/* Summary KPIs */}
+          {anomalyLoading && <ChartSkeleton />}
+
+          {!anomalyLoading && anomalyResult && (
+            <div className="space-y-4 animate-fade-up">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Detected Anomalies</div>
-                  <div className="text-xl font-semibold text-rose-400 mt-1 font-mono">
+                <SpotlightCard className="!p-4" spotlightColor="rgba(251,113,133,0.1)">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Detected Outliers
+                  </div>
+                  <div className="text-2xl font-bold text-rose-400 mt-1 font-mono tabular-nums">
                     {anomalyResult.anomalies_detected.toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
                     {anomalyResult.anomaly_percentage.toFixed(2)}% of dataset
                   </div>
-                </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Analyzed Rows</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
-                    {anomalyResult.total_rows_analyzed.toLocaleString()}
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Processed Rows
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
-                    {anomalyResult.preprocessing_summary.dropped_rows} dropped
+                  <div className="text-2xl font-bold text-[#F4F4F6] mt-1 font-mono tabular-nums">
+                    {anomalyResult.preprocessing_summary.processed_rows.toLocaleString()}
                   </div>
-                </div>
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
+                    {anomalyResult.preprocessing_summary.dropped_rows} dropped ·{" "}
+                    {anomalyResult.preprocessing_summary.missing_value_handling}
+                  </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Algorithm Used</div>
-                  <div className="text-sm font-semibold text-neutral-200 mt-1.5 font-mono capitalize">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Algorithm
+                  </div>
+                  <div className="text-sm font-bold text-[#F4F4F6] mt-2 font-mono capitalize">
                     {anomalyResult.algorithm.replace("_", " ")}
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
-                    {anomalyResult.preprocessing_summary.selected_features.length} features evaluated
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-1">
+                    {anomalyResult.preprocessing_summary.selected_features.length}{" "}
+                    dims · {anomalyResult.preprocessing_summary.scaling_applied}
                   </div>
-                </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Execution Time</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Execution Latency
+                  </div>
+                  <div className="text-2xl font-bold text-emerald-400 mt-1 font-mono tabular-nums">
                     {anomalyResult.execution_duration_ms.toFixed(1)} ms
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">in-process scikit-learn</div>
-                </div>
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
+                    in-process scikit-learn
+                  </div>
+                </SpotlightCard>
               </div>
 
-              {/* Warnings Banner */}
               {anomalyResult.warnings && anomalyResult.warnings.length > 0 && (
-                <div className="p-3 rounded-lg border border-amber-900/50 bg-amber-950/20 text-amber-300 text-xs space-y-1">
+                <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-amber-300 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <AlertTriangle className="w-4 h-4" />
-                    <span>Machine Learning Notice:</span>
+                    <span>Machine Learning Notice</span>
                   </div>
                   <ul className="list-disc list-inside text-[11px] space-y-0.5">
                     {anomalyResult.warnings.map((w, idx) => (
@@ -310,41 +451,108 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                 </div>
               )}
 
-              {/* Anomaly Records Table */}
-              <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
-                <div className="p-3 border-b border-neutral-800 text-xs font-semibold text-neutral-200">
-                  Identified Outlier Records (Showing top {anomalyResult.anomalies.length})
+              {/* Interactive 2D Anomaly Scatter Plot */}
+              {anomalyResult.anomalies.length > 0 &&
+                anomalyResult.preprocessing_summary.selected_features.length >= 2 && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] font-mono">
+                      <span className="text-[#71717A]">Plot axes:</span>
+                      <select
+                        value={anomAxisX}
+                        onChange={(e) => setAnomAxisX(e.target.value)}
+                        aria-label="X axis feature"
+                        className="cred-well rounded-md px-2 py-1 text-[#F4F4F6]"
+                      >
+                        {anomalyResult.preprocessing_summary.selected_features.map(
+                          (f) => (
+                            <option key={f} value={f}>
+                              X: {f}
+                            </option>
+                          )
+                        )}
+                      </select>
+                      <select
+                        value={anomAxisY}
+                        onChange={(e) => setAnomAxisY(e.target.value)}
+                        aria-label="Y axis feature"
+                        className="cred-well rounded-md px-2 py-1 text-[#F4F4F6]"
+                      >
+                        {anomalyResult.preprocessing_summary.selected_features.map(
+                          (f) => (
+                            <option key={f} value={f}>
+                              Y: {f}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+
+                    <ScatterPlot2D
+                      points={anomalyScatterPoints}
+                      xLabel={anomAxisX}
+                      yLabel={anomAxisY}
+                      title="Flagged Anomalies Feature Space"
+                      subtitle="Click any rose point to inspect driver z-scores"
+                      onSelectPoint={(pt) => {
+                        const rowNum = Number(pt.id.replace("anom-", ""));
+                        const rec = anomalyResult.anomalies.find(
+                          (a) => a.row_index === rowNum
+                        );
+                        if (rec) setInspectedAnomaly(rec);
+                      }}
+                    />
+                  </div>
+                )}
+
+              {/* Anomaly Table */}
+              <div className="rounded-xl cred-surface overflow-hidden">
+                <div className="p-3.5 border-b border-white/[0.07] text-xs font-semibold text-[#F4F4F6] flex items-center justify-between">
+                  <span className="font-display">
+                    Identified Outlier Records (Top {anomalyResult.anomalies.length})
+                  </span>
+                  <span className="text-[10px] font-mono text-[#71717A]">
+                    Click row for full feature breakdown
+                  </span>
                 </div>
                 <div className="overflow-x-auto max-h-96">
                   <table className="w-full text-left text-xs border-collapse font-mono">
-                    <thead className="sticky top-0 bg-[#141415] border-b border-neutral-800 text-neutral-400 text-[11px]">
+                    <thead className="sticky top-0 bg-[#0C0C0F] border-b border-white/[0.07] text-[#71717A] text-[10px] uppercase">
                       <tr>
-                        <th className="py-2.5 px-3">Row #</th>
-                        <th className="py-2.5 px-3">Score</th>
-                        <th className="py-2.5 px-3">Explanation</th>
-                        <th className="py-2.5 px-3">Contributing Drivers (z-score)</th>
+                        <th className="py-2.5 px-3.5">Row #</th>
+                        <th className="py-2.5 px-3.5">Score</th>
+                        <th className="py-2.5 px-3.5">Explanation</th>
+                        <th className="py-2.5 px-3.5">Contributing Drivers</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-neutral-800/60 text-neutral-300 text-[11px]">
+                    <tbody className="divide-y divide-white/[0.05] text-[#D4D4D8] text-[11px]">
                       {anomalyResult.anomalies.map((anom, idx) => (
-                        <tr key={idx} className="hover:bg-[#202023] transition-colors">
-                          <td className="py-2 px-3 text-neutral-400 font-bold">{anom.row_index}</td>
-                          <td className="py-2 px-3">
-                            <span className="px-1.5 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-semibold">
+                        <tr
+                          key={idx}
+                          onClick={() => setInspectedAnomaly(anom)}
+                          className="hover:bg-white/[0.04] cursor-pointer transition-colors"
+                        >
+                          <td className="py-2.5 px-3.5 text-[#A1A1AA] font-bold tabular-nums">
+                            {anom.row_index}
+                          </td>
+                          <td className="py-2.5 px-3.5 tabular-nums">
+                            <span className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold">
                               {anom.anomaly_score.toFixed(3)}
                             </span>
                           </td>
-                          <td className="py-2 px-3 font-sans text-neutral-300 max-w-sm truncate">
+                          <td className="py-2.5 px-3.5 font-sans text-[#D4D4D8] max-w-sm truncate">
                             {anom.explanation}
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-2.5 px-3.5">
                             <div className="flex flex-wrap gap-1">
                               {anom.contributing_features.slice(0, 3).map((cf, cIdx) => (
                                 <span
                                   key={cIdx}
-                                  className="px-1.5 py-0.2 rounded bg-[#141415] border border-neutral-800 text-neutral-300 text-[10px]"
+                                  className="px-1.5 py-0.5 rounded cred-well text-[#D4D4D8] text-[10px]"
                                 >
-                                  {cf.feature}: {cf.z_score > 0 ? `+${cf.z_score.toFixed(1)}σ` : `${cf.z_score.toFixed(1)}σ`}
+                                  {cf.feature}:{" "}
+                                  {cf.z_score > 0
+                                    ? `+${cf.z_score.toFixed(1)}σ`
+                                    : `${cf.z_score.toFixed(1)}σ`}
                                 </span>
                               ))}
                             </div>
@@ -363,15 +571,18 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
       {/* CLUSTERING TAB */}
       {activeTab === "clustering" && (
         <div className="space-y-6">
-          {/* Controls Box */}
-          <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="p-5 rounded-xl cred-card space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Algorithm</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Algorithm
+                </label>
                 <select
                   value={clusterAlgo}
-                  onChange={(e) => setClusterAlgo(e.target.value as "kmeans" | "dbscan")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setClusterAlgo(e.target.value as "kmeans" | "dbscan")
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="kmeans">K-Means (Partitioning)</option>
                   <option value="dbscan">DBSCAN (Density-Based)</option>
@@ -380,50 +591,76 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
 
               {clusterAlgo === "kmeans" ? (
                 <div>
-                  <label className="block text-[11px] font-mono text-neutral-400 mb-1">Clusters (k)</label>
+                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                    <span>Clusters (k)</span>
+                    <span className="text-sky-400 font-semibold tabular-nums">
+                      k = {kClusters}
+                    </span>
+                  </div>
                   <input
-                    type="number"
+                    type="range"
                     min={2}
-                    max={12}
+                    max={10}
+                    step={1}
                     value={kClusters}
                     onChange={(e) => setKClusters(Number(e.target.value))}
-                    className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                    aria-label="Number of clusters k"
+                    className="w-full accent-sky-400 cursor-pointer mt-1.5"
                   />
                 </div>
               ) : (
                 <>
                   <div>
-                    <label className="block text-[11px] font-mono text-neutral-400 mb-1">Epsilon (eps)</label>
+                    <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                      <span>Epsilon (eps)</span>
+                      <span className="text-sky-400 font-semibold tabular-nums">
+                        {eps.toFixed(1)}
+                      </span>
+                    </div>
                     <input
-                      type="number"
-                      step={0.1}
+                      type="range"
                       min={0.1}
-                      max={10}
+                      max={5.0}
+                      step={0.1}
                       value={eps}
                       onChange={(e) => setEps(Number(e.target.value))}
-                      className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                      aria-label="DBSCAN epsilon"
+                      className="w-full accent-sky-400 cursor-pointer mt-1.5"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-neutral-400 mb-1">Min Samples</label>
+                    <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                      <span>Min Samples</span>
+                      <span className="text-sky-400 font-semibold tabular-nums">
+                        {minSamples}
+                      </span>
+                    </div>
                     <input
-                      type="number"
+                      type="range"
                       min={2}
-                      max={50}
+                      max={30}
+                      step={1}
                       value={minSamples}
                       onChange={(e) => setMinSamples(Number(e.target.value))}
-                      className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                      aria-label="DBSCAN minimum samples"
+                      className="w-full accent-sky-400 cursor-pointer mt-1.5"
                     />
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Feature Scaling</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Feature Scaling
+                </label>
                 <select
                   value={clusterScaling}
-                  onChange={(e) => setClusterScaling(e.target.value as "standard" | "robust" | "minmax" | "none")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setClusterScaling(
+                      e.target.value as "standard" | "robust" | "minmax" | "none"
+                    )
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="standard">Standard (Z-score)</option>
                   <option value="robust">Robust (IQR)</option>
@@ -433,11 +670,17 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono text-neutral-400 mb-1">Missing Value Strategy</label>
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                  Missing Values
+                </label>
                 <select
                   value={clusterMissing}
-                  onChange={(e) => setClusterMissing(e.target.value as "drop" | "median_impute" | "zero_impute")}
-                  className="w-full text-xs bg-[#141415] border border-neutral-700/80 rounded px-2.5 py-1.5 text-neutral-200 focus:outline-none"
+                  onChange={(e) =>
+                    setClusterMissing(
+                      e.target.value as "drop" | "median_impute" | "zero_impute"
+                    )
+                  }
+                  className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="median_impute">Median Impute</option>
                   <option value="drop">Drop Incomplete Rows</option>
@@ -446,23 +689,28 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
             </div>
 
-            {/* Feature Selection */}
-            <div className="space-y-1.5 pt-2 border-t border-neutral-800/80">
-              <div className="text-[11px] font-mono text-neutral-400 flex items-center justify-between">
-                <span>Selected Dimensions ({clusterFeatures.length} of {numericColumns.length}):</span>
-                <span className="text-[10px] text-neutral-400">At least 2 features required for clustering</span>
+            <div className="space-y-2 pt-3 border-t border-white/[0.07]">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] flex items-center justify-between">
+                <span>
+                  Selected Dimensions ({clusterFeatures.length} of{" "}
+                  {numericColumns.length})
+                </span>
+                <span>Minimum 2 dimensions required</span>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1 rounded bg-[#141415] border border-neutral-800/80">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-lg cred-well">
                 {numericColumns.map((col) => {
                   const isChecked = clusterFeatures.includes(col);
                   return (
                     <button
                       key={col}
-                      onClick={() => toggleFeature(clusterFeatures, setClusterFeatures, col)}
-                      className={`text-xs px-2 py-1 rounded border transition-colors ${
+                      type="button"
+                      onClick={() =>
+                        toggleFeature(clusterFeatures, setClusterFeatures, col)
+                      }
+                      className={`text-[11px] font-mono px-2.5 py-1 rounded-md border transition-colors tactile-btn ${
                         isChecked
-                          ? "bg-neutral-800 border-neutral-600 text-neutral-100"
-                          : "bg-transparent border-neutral-800/80 text-neutral-400 hover:text-neutral-300"
+                          ? "bg-[#22222A] border-white/25 text-[#F4F4F6]"
+                          : "bg-transparent border-white/[0.07] text-[#71717A] hover:text-[#D4D4D8]"
                       }`}
                     >
                       {col}
@@ -472,15 +720,15 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
             </div>
 
-            {/* Run Button */}
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-neutral-400">
-                Evaluation calculates Silhouette &amp; Davies-Bouldin metrics.
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] font-mono text-[#71717A]">
+                Computes Silhouette &amp; Davies-Bouldin separation metrics.
               </span>
               <button
+                type="button"
                 onClick={handleRunClustering}
                 disabled={clusterLoading || clusterFeatures.length < 2}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>{clusterLoading ? "Clustering..." : "Run Clustering"}</span>
@@ -488,118 +736,210 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
             </div>
           </div>
 
-          {/* Clustering Error */}
           {clusterError && (
-            <div className="p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs flex items-center gap-2">
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/25 text-rose-300 text-xs flex items-center gap-2"
+            >
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{clusterError}</span>
             </div>
           )}
 
-          {/* Clustering Results */}
-          {clusterResult && (
-            <div className="space-y-4">
-              {/* KPIs & Evaluation Metrics */}
+          {clusterLoading && <ChartSkeleton />}
+
+          {!clusterLoading && clusterResult && (
+            <div className="space-y-4 animate-fade-up">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Clusters Identified</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Clusters Identified
+                  </div>
+                  <div className="text-2xl font-bold text-[#F4F4F6] mt-1 font-mono tabular-nums">
                     {clusterResult.cluster_count}
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
                     {clusterResult.noise_count > 0 ? (
                       <span className="text-amber-400">
-                        {clusterResult.noise_count} noise ({clusterResult.noise_percentage.toFixed(1)}%)
+                        {clusterResult.noise_count} noise (
+                        {clusterResult.noise_percentage.toFixed(1)}%)
                       </span>
                     ) : (
                       "0 noise points"
                     )}
                   </div>
-                </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Silhouette Score</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Silhouette Score
+                  </div>
+                  <div
+                    className={`text-2xl font-bold mt-1 font-mono tabular-nums ${
+                      (clusterResult.evaluation?.silhouette_score ?? 0) >= 0.5
+                        ? "text-emerald-400"
+                        : (clusterResult.evaluation?.silhouette_score ?? 0) >= 0.3
+                        ? "text-amber-400"
+                        : "text-rose-400"
+                    }`}
+                  >
                     {clusterResult.evaluation?.metrics_available &&
                     clusterResult.evaluation.silhouette_score !== null &&
                     clusterResult.evaluation.silhouette_score !== undefined
                       ? clusterResult.evaluation.silhouette_score.toFixed(3)
                       : "N/A"}
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
-                    {clusterResult.evaluation?.metrics_available ? "Separation [-1, 1]" : "Not computable"}
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
+                    {clusterResult.evaluation?.metrics_available
+                      ? "Range [-1.0, +1.0]"
+                      : "Not computable"}
                   </div>
-                </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Davies-Bouldin Index</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Davies-Bouldin Index
+                  </div>
+                  <div className="text-2xl font-bold text-sky-400 mt-1 font-mono tabular-nums">
                     {clusterResult.evaluation?.metrics_available &&
                     clusterResult.evaluation.davies_bouldin_index !== null &&
                     clusterResult.evaluation.davies_bouldin_index !== undefined
                       ? clusterResult.evaluation.davies_bouldin_index.toFixed(3)
                       : "N/A"}
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">Lower indicates tighter clusters</div>
-                </div>
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5">
+                    Lower = tighter separation
+                  </div>
+                </SpotlightCard>
 
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b]">
-                  <div className="text-neutral-400 text-[11px]">Duration</div>
-                  <div className="text-xl font-semibold text-neutral-100 mt-1 font-mono">
+                <SpotlightCard className="!p-4">
+                  <div className="text-[#71717A] text-[10px] font-mono uppercase">
+                    Latency
+                  </div>
+                  <div className="text-2xl font-bold text-[#F4F4F6] mt-1 font-mono tabular-nums">
                     {clusterResult.execution_duration_ms.toFixed(1)} ms
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5 font-mono capitalize">
+                  <div className="text-[11px] font-mono text-[#A1A1AA] mt-0.5 capitalize">
                     {clusterResult.algorithm}
                   </div>
-                </div>
+                </SpotlightCard>
               </div>
 
-              {/* Evaluation Metrics Not Available Explicit Notice */}
-              {clusterResult.evaluation && !clusterResult.evaluation.metrics_available && (
-                <div className="p-3 rounded-lg border border-neutral-800 bg-[#19191b] text-neutral-400 text-xs flex items-center gap-2">
-                  <Info className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span>
-                    Clustering evaluation metrics were not computable (e.g. fewer than 2 valid clusters or single-cluster solution).
-                  </span>
-                </div>
-              )}
+              {clusterResult.evaluation &&
+                !clusterResult.evaluation.metrics_available && (
+                  <div className="p-3.5 rounded-xl cred-well text-[#A1A1AA] text-xs flex items-center gap-2">
+                    <Info className="w-4 h-4 text-sky-400 shrink-0" />
+                    <span>
+                      Clustering evaluation metrics were not computable (fewer than 2 valid clusters or single-cluster solution).
+                    </span>
+                  </div>
+                )}
 
-              {/* Cluster Profiles List */}
+              {/* 2D Cluster Scatter Plot */}
+              {clusterResult.sample_assignments.length > 0 &&
+                clusterResult.preprocessing_summary.selected_features.length >= 2 && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] font-mono">
+                      <span className="text-[#71717A]">Plot axes:</span>
+                      <select
+                        value={clusterAxisX}
+                        onChange={(e) => setClusterAxisX(e.target.value)}
+                        aria-label="Cluster X axis"
+                        className="cred-well rounded-md px-2 py-1 text-[#F4F4F6]"
+                      >
+                        {clusterResult.preprocessing_summary.selected_features.map(
+                          (f) => (
+                            <option key={f} value={f}>
+                              X: {f}
+                            </option>
+                          )
+                        )}
+                      </select>
+                      <select
+                        value={clusterAxisY}
+                        onChange={(e) => setClusterAxisY(e.target.value)}
+                        aria-label="Cluster Y axis"
+                        className="cred-well rounded-md px-2 py-1 text-[#F4F4F6]"
+                      >
+                        {clusterResult.preprocessing_summary.selected_features.map(
+                          (f) => (
+                            <option key={f} value={f}>
+                              Y: {f}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+
+                    <ScatterPlot2D
+                      points={clusterScatterPoints}
+                      xLabel={clusterAxisX}
+                      yLabel={clusterAxisY}
+                      title="Sample Cluster Partitions (2D Projection)"
+                      subtitle={`Showing ${clusterResult.sample_assignments.length} sampled observations · Click point to inspect`}
+                      onSelectPoint={(pt) => {
+                        const rowNum = Number(pt.id.replace("clust-", ""));
+                        const rec = clusterResult.sample_assignments.find(
+                          (a) => a.row_index === rowNum
+                        );
+                        if (rec) setInspectedAssignment(rec);
+                      }}
+                    />
+                  </div>
+                )}
+
+              {/* Cluster Profiles */}
               <div className="space-y-3">
-                <div className="text-xs font-semibold text-neutral-200">
+                <div className="font-display text-xs font-bold text-[#F4F4F6]">
                   Cluster Characteristics &amp; Centroid Profiles
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {clusterResult.clusters.map((c) => (
                     <div
                       key={c.cluster_id}
-                      className="p-3 rounded-lg border border-neutral-800 bg-[#19191b] space-y-2"
+                      className="p-4 rounded-xl cred-card space-y-3"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-neutral-100">
-                          {c.is_noise ? "Noise / Outlier Group" : `Cluster ${c.cluster_id}`}
+                        <span className="font-display font-bold text-[#F4F4F6]">
+                          {c.is_noise
+                            ? "Noise / Outlier Partition"
+                            : `Cluster ${c.cluster_id}`}
                         </span>
-                        <span className="font-mono text-neutral-400">
-                          {c.observation_count.toLocaleString()} rows ({c.percentage.toFixed(1)}%)
+                        <span className="font-mono text-[#A1A1AA] tabular-nums">
+                          {c.observation_count.toLocaleString()} rows (
+                          {c.percentage.toFixed(1)}%)
                         </span>
                       </div>
 
-                      {/* Distinguishing Features */}
-                      {c.distinguishing_features && c.distinguishing_features.length > 0 && (
-                        <div className="text-[11px] text-neutral-400">
-                          <span className="text-neutral-500">Key features: </span>
-                          <span className="text-neutral-300 font-mono">
-                            {c.distinguishing_features.join(", ")}
-                          </span>
-                        </div>
-                      )}
+                      <div className="h-1.5 rounded-full cred-well overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            c.is_noise ? "bg-[#71717A]" : "bg-sky-400"
+                          }`}
+                          style={{ width: `${Math.max(2, c.percentage)}%` }}
+                        />
+                      </div>
 
-                      {/* Feature Means */}
-                      <div className="pt-2 border-t border-neutral-800/80 grid grid-cols-2 gap-1 text-[11px] font-mono">
+                      {c.distinguishing_features &&
+                        c.distinguishing_features.length > 0 && (
+                          <div className="text-[11px] font-mono text-[#A1A1AA]">
+                            <span className="text-[#71717A]">Key drivers: </span>
+                            <span className="text-emerald-400">
+                              {c.distinguishing_features.join(", ")}
+                            </span>
+                          </div>
+                        )}
+
+                      <div className="pt-2 border-t border-white/[0.06] grid grid-cols-2 gap-1.5 text-[11px] font-mono">
                         {Object.entries(c.feature_means).map(([feat, meanVal]) => (
-                          <div key={feat} className="truncate">
-                            <span className="text-neutral-500">{feat}: </span>
-                            <span className="text-neutral-300">{meanVal.toFixed(2)}</span>
+                          <div
+                            key={feat}
+                            className="p-1.5 rounded cred-well truncate flex items-center justify-between gap-2"
+                          >
+                            <span className="text-[#71717A] truncate">{feat}</span>
+                            <span className="text-[#F4F4F6] tabular-nums">
+                              {meanVal.toFixed(2)}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -611,6 +951,92 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
           )}
         </div>
       )}
+
+      {/* Anomaly Inspector Drawer */}
+      <InspectorDrawer
+        isOpen={Boolean(inspectedAnomaly)}
+        onClose={() => setInspectedAnomaly(null)}
+        title={`Outlier Row #${inspectedAnomaly?.row_index ?? ""}`}
+        subtitle={`Anomaly score: ${inspectedAnomaly?.anomaly_score.toFixed(4) ?? ""}`}
+        badge={
+          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300">
+            Outlier
+          </span>
+        }
+      >
+        {inspectedAnomaly && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl cred-card text-xs text-[#D4D4D8] leading-relaxed">
+              {inspectedAnomaly.explanation}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                Feature Deviation Z-Scores
+              </div>
+              {inspectedAnomaly.contributing_features.map((cf, i) => (
+                <div
+                  key={i}
+                  className="p-3 rounded-xl cred-well flex items-center justify-between text-xs font-mono"
+                >
+                  <div>
+                    <div className="text-[#F4F4F6]">{cf.feature}</div>
+                    <div className="text-[10px] text-[#71717A]">
+                      Value: {String(cf.value)}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
+                      Math.abs(cf.z_score) >= 3
+                        ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                    }`}
+                  >
+                    {cf.z_score > 0 ? `+${cf.z_score.toFixed(2)}σ` : `${cf.z_score.toFixed(2)}σ`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                Original Observation Values
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {Object.entries(inspectedAnomaly.original_features).map(([k, v]) => (
+                  <div key={k} className="p-2.5 rounded-lg cred-well text-[11px] font-mono">
+                    <div className="text-[#71717A] truncate">{k}</div>
+                    <div className="text-[#F4F4F6] truncate mt-0.5">{String(v)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </InspectorDrawer>
+
+      {/* Cluster Assignment Inspector Drawer */}
+      <InspectorDrawer
+        isOpen={Boolean(inspectedAssignment)}
+        onClose={() => setInspectedAssignment(null)}
+        title={`Observation Row #${inspectedAssignment?.row_index ?? ""}`}
+        subtitle={
+          inspectedAssignment?.is_noise
+            ? "DBSCAN Noise Point"
+            : `Assigned to Cluster ${inspectedAssignment?.cluster_id ?? ""}`
+        }
+      >
+        {inspectedAssignment && (
+          <div className="grid grid-cols-2 gap-2">
+            {Object.entries(inspectedAssignment.original_features).map(([k, v]) => (
+              <div key={k} className="p-2.5 rounded-lg cred-well text-[11px] font-mono">
+                <div className="text-[#71717A] truncate">{k}</div>
+                <div className="text-[#F4F4F6] truncate mt-0.5">{String(v)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </InspectorDrawer>
     </div>
   );
 }

@@ -14,7 +14,7 @@ interface SquaresProps {
 export function Squares({
   direction = "right",
   speed = 0.5,
-  borderColor = "#262626",
+  borderColor = "rgba(255, 255, 255, 0.05)",
   squareSize = 40,
   hoverFillColor = "rgba(255, 255, 255, 0.04)",
   className = "",
@@ -29,7 +29,11 @@ export function Squares({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationFrameId: number;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let animationFrameId = 0;
 
     const resizeCanvas = () => {
       canvas.width = canvas.offsetWidth;
@@ -39,7 +43,7 @@ export function Squares({
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
-    const draw = () => {
+    const renderFrame = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const startX = Math.floor(gridOffset.current.x / squareSize) * squareSize;
@@ -67,8 +71,12 @@ export function Squares({
           ctx.strokeRect(squareX, squareY, squareSize, squareSize);
         }
       }
+    };
 
-      // Move grid based on direction & speed
+    const draw = () => {
+      renderFrame();
+      if (prefersReducedMotion) return;
+
       switch (direction) {
         case "right":
           gridOffset.current.x -= speed;
@@ -95,7 +103,7 @@ export function Squares({
 
     return () => {
       window.removeEventListener("resize", resizeCanvas);
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
   }, [direction, speed, borderColor, squareSize, hoverFillColor]);
 
@@ -125,7 +133,8 @@ export function Squares({
       ref={canvasRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`w-full h-full border-none block pointer-events-auto ${className}`}
+      aria-hidden="true"
+      className={`w-full h-full border-none block ${className}`}
     />
   );
 }

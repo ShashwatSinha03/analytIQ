@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   generateInvestigationPlan,
   createInvestigation,
@@ -12,67 +12,77 @@ import {
   InvestigationPlan,
   InvestigationRecord,
   InvestigationSummaryResponse,
-  StepExecutionRecord,
   EvidenceRecord,
-  FindingRecord,
 } from "@/types/api";
 import {
   BrainCircuit,
   Play,
-  CheckCircle2,
   AlertTriangle,
-  Clock,
   FileText,
-  ChevronRight,
-  Database,
   ArrowRight,
-  ShieldCheck,
-  Search,
-  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  GitBranch,
 } from "lucide-react";
 import { InvestigationReportView } from "./InvestigationReportView";
+import { SlidingTabs, TabOption } from "@/components/ui/SlidingTabs";
+import { SpotlightCard } from "@/components/reactbits/SpotlightCard";
+import { InspectorDrawer } from "@/components/ui/InspectorDrawer";
 
 interface InvestigationWorkspaceProps {
   dataset: DatasetDetailResponse;
   initialInvestigationId?: string | null;
 }
 
+type InvestigationViewMode = "setup" | "execution" | "report";
+
 export function InvestigationWorkspace({
   dataset,
   initialInvestigationId,
 }: InvestigationWorkspaceProps) {
-  const { metadata } = dataset;
+  const { metadata, profile } = dataset;
 
-  // Input & Planning State
   const [question, setQuestion] = useState("");
   const [planningLoading, setPlanningLoading] = useState(false);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const [plan, setPlan] = useState<InvestigationPlan | null>(null);
 
-  // Execution State
   const [executing, setExecuting] = useState(false);
   const [executionError, setExecutionError] = useState<string | null>(null);
-  const [investigation, setInvestigation] = useState<InvestigationRecord | null>(null);
+  const [investigation, setInvestigation] = useState<InvestigationRecord | null>(
+    null
+  );
 
-  // History State
   const [history, setHistory] = useState<InvestigationSummaryResponse[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  // Active sub-view: "setup" | "execution" | "report"
-  const [viewMode, setViewMode] = useState<"setup" | "execution" | "report">("setup");
-  const [selectedEvidence, setSelectedEvidence] = useState<EvidenceRecord | null>(null);
+  const [viewMode, setViewMode] = useState<InvestigationViewMode>("setup");
+  const [selectedEvidence, setSelectedEvidence] = useState<EvidenceRecord | null>(
+    null
+  );
 
-  // Load history on mount
-  useEffect(() => {
-    loadHistory();
-  }, [metadata.dataset_id]);
+  const suggestedQuestions = useMemo(() => {
+    const numCol =
+      profile.columns.find((c) => c.inferred_type === "numeric")?.name ?? "value";
+    const catCol =
+      profile.columns.find((c) => c.inferred_type === "categorical")?.name ??
+      "category";
+    const dateCol = profile.columns.find(
+      (c) => c.inferred_type === "datetime" || c.candidate_datetime
+    )?.name;
 
-  // Load initial investigation if specified
-  useEffect(() => {
-    if (initialInvestigationId) {
-      loadInvestigationDetails(initialInvestigationId);
+    const suggestions = [
+      `Which ${catCol} segments drive the highest and lowest ${numCol}, and are there anomalous outliers?`,
+      `What variables correlate most strongly with ${numCol} across this dataset?`,
+    ];
+    if (dateCol) {
+      suggestions.push(
+        `How did ${numCol} trend over ${dateCol}, and which segments changed most?`
+      );
     }
-  }, [initialInvestigationId]);
+    return suggestions;
+  }, [profile.columns]);
 
   const loadHistory = async () => {
     setHistoryLoading(true);
@@ -80,11 +90,15 @@ export function InvestigationWorkspace({
       const res = await listDatasetInvestigations(metadata.dataset_id);
       setHistory(res);
     } catch {
-      // Non-fatal if history cannot be loaded
+      // Non-fatal if history endpoint is temporarily empty/unavailable
     } finally {
       setHistoryLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadHistory();
+  }, [metadata.dataset_id]);
 
   const loadInvestigationDetails = async (id: string) => {
     try {
@@ -96,9 +110,17 @@ export function InvestigationWorkspace({
         setViewMode("execution");
       }
     } catch (err: unknown) {
-      setExecutionError(err instanceof Error ? err.message : "Failed to load investigation.");
+      setExecutionError(
+        err instanceof Error ? err.message : "Failed to load investigation."
+      );
     }
   };
+
+  useEffect(() => {
+    if (initialInvestigationId) {
+      loadInvestigationDetails(initialInvestigationId);
+    }
+  }, [initialInvestigationId]);
 
   const handleCompilePlan = async () => {
     if (!question.trim()) return;
@@ -109,10 +131,17 @@ export function InvestigationWorkspace({
     setViewMode("setup");
 
     try {
-      const res = await generateInvestigationPlan(metadata.dataset_id, question.trim());
+      const res = await generateInvestigationPlan(
+        metadata.dataset_id,
+        question.trim()
+      );
       setPlan(res.plan);
     } catch (err: unknown) {
-      setPlanningError(err instanceof Error ? err.message : "Failed to compile investigation plan.");
+      setPlanningError(
+        err instanceof Error
+          ? err.message
+          : "Failed to compile investigation plan."
+      );
     } finally {
       setPlanningLoading(false);
     }
@@ -133,7 +162,9 @@ export function InvestigationWorkspace({
       setViewMode("execution");
       loadHistory();
     } catch (err: unknown) {
-      setExecutionError(err instanceof Error ? err.message : "Failed to execute investigation.");
+      setExecutionError(
+        err instanceof Error ? err.message : "Failed to execute investigation."
+      );
     } finally {
       setExecuting(false);
     }
@@ -143,86 +174,83 @@ export function InvestigationWorkspace({
     switch (status) {
       case "completed":
         return (
-          <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800 text-emerald-300 font-mono text-[11px]">
+          <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] uppercase">
             Completed
           </span>
         );
       case "partially_completed":
         return (
-          <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-800 text-amber-300 font-mono text-[11px]">
-            Partially Completed
+          <span className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-[10px] uppercase">
+            Partial
           </span>
         );
       case "failed":
         return (
-          <span className="px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-mono text-[11px]">
+          <span className="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-300 font-mono text-[10px] uppercase">
             Failed
           </span>
         );
       case "running":
         return (
-          <span className="px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800 text-blue-300 font-mono text-[11px] animate-pulse">
-            Executing...
+          <span className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 font-mono text-[10px] uppercase animate-pulse motion-reduce:animate-none">
+            Executing
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 font-mono text-[11px]">
+          <span className="px-2 py-0.5 rounded cred-well text-[#A1A1AA] font-mono text-[10px] uppercase">
             {status}
           </span>
         );
     }
   };
 
+  const subTabs: TabOption<InvestigationViewMode>[] = useMemo(() => {
+    const base: TabOption<InvestigationViewMode>[] = [
+      { id: "setup", label: "Question & DAG Plan" },
+      { id: "execution", label: "Telemetry & Evidence" },
+    ];
+    if (investigation?.report) {
+      base.push({
+        id: "report",
+        label: "Executive Report",
+        icon: <FileText className="w-3.5 h-3.5" />,
+        accent: true,
+      });
+    }
+    return base;
+  }, [investigation?.report]);
+
   return (
     <div className="space-y-6">
-      {/* Top Navigation & Sub-views */}
-      <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-        <div className="flex items-center gap-2">
-          <BrainCircuit className="w-5 h-5 text-neutral-300" />
-          <h2 className="text-sm font-semibold text-neutral-100">AI Investigation Workspace</h2>
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400">
+            <BrainCircuit className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-sm font-bold text-[#F4F4F6]">
+              Autonomous Investigation Studio
+            </h2>
+            <p className="text-[11px] font-mono text-[#71717A]">
+              Compiled analytical DAGs · Bound evidence verification
+            </p>
+          </div>
         </div>
 
         {investigation && (
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              onClick={() => setViewMode("setup")}
-              className={`px-2.5 py-1 rounded transition-colors ${
-                viewMode === "setup"
-                  ? "bg-neutral-800 text-neutral-100 font-medium"
-                  : "text-neutral-400 hover:text-neutral-200"
-              }`}
-            >
-              Question &amp; Plan
-            </button>
-            <button
-              onClick={() => setViewMode("execution")}
-              className={`px-2.5 py-1 rounded transition-colors ${
-                viewMode === "execution"
-                  ? "bg-neutral-800 text-neutral-100 font-medium"
-                  : "text-neutral-400 hover:text-neutral-200"
-              }`}
-            >
-              Execution Telemetry
-            </button>
-            {investigation.report && (
-              <button
-                onClick={() => setViewMode("report")}
-                className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 ${
-                  viewMode === "report"
-                    ? "bg-neutral-100 text-neutral-900 font-semibold"
-                    : "bg-[#232325] text-neutral-200 hover:bg-neutral-700"
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Executive Report</span>
-              </button>
-            )}
-          </div>
+          <SlidingTabs
+            tabs={subTabs}
+            activeTab={viewMode}
+            onChange={(v) => setViewMode(v)}
+            size="sm"
+            ariaLabel="Investigation view selector"
+          />
         )}
       </div>
 
-      {/* VIEW: EXECUTIVE REPORT */}
+      {/* EXECUTIVE REPORT VIEW */}
       {viewMode === "report" && investigation?.report && (
         <InvestigationReportView
           report={investigation.report}
@@ -230,59 +258,94 @@ export function InvestigationWorkspace({
         />
       )}
 
-      {/* VIEW: SETUP & PLANNING */}
+      {/* SETUP & PLANNING VIEW */}
       {(viewMode === "setup" || (!investigation && viewMode === "execution")) && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Question & Plan Builder (2 cols) */}
           <div className="lg:col-span-2 space-y-4">
-            {/* Question Input Card */}
-            <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-3">
-              <label className="block text-xs font-semibold text-neutral-200">
-                Analytical Investigation Question
-              </label>
+            <div className="p-5 rounded-xl cred-card space-y-3.5">
+              <div className="flex items-center justify-between">
+                <label className="font-display text-xs font-bold text-[#F4F4F6]">
+                  Root-Cause / Analytical Question
+                </label>
+                <span className="text-[10px] font-mono text-[#71717A]">
+                  Max 500 chars
+                </span>
+              </div>
+
               <textarea
                 rows={3}
-                placeholder="e.g. Which customer segments exhibit unusually high attrition and what factors correlate with churn?"
+                maxLength={500}
+                placeholder="e.g. Which customer segments drive variance in revenue and what metrics correlate strongly?"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                className="w-full text-xs p-3 rounded bg-[#141415] border border-neutral-700/80 text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-500 leading-relaxed font-sans"
+                className="w-full text-xs p-3.5 rounded-xl cred-well text-[#F4F4F6] placeholder-[#71717A] focus:outline-none leading-relaxed font-sans"
               />
 
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-neutral-400">
-                  Formulates deterministic multi-step plans verified by evidence.
+              {/* Schema-Aware Prompt Chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {suggestedQuestions.map((sq, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setQuestion(sq)}
+                    className="text-left text-[11px] px-2.5 py-1 rounded-md cred-well text-[#A1A1AA] hover:text-[#F4F4F6] hover:border-white/20 transition-colors truncate max-w-full"
+                    title={sq}
+                  >
+                    &ldquo;{sq}&rdquo;
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
+                <span className="text-[11px] font-mono text-[#71717A]">
+                  Executes deterministic DuckDB &amp; SciPy verification steps.
                 </span>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={handleCompilePlan}
                     disabled={planningLoading || executing || !question.trim()}
-                    className="px-3 py-1.5 text-xs font-medium rounded bg-[#232325] hover:bg-neutral-700 text-neutral-200 transition-colors disabled:opacity-50"
+                    className="px-3.5 py-2 text-xs font-medium rounded-lg cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn disabled:opacity-45"
                   >
-                    {planningLoading ? "Compiling Plan..." : "Compile Plan"}
+                    {planningLoading ? "Compiling DAG..." : "Preview Plan"}
                   </button>
                   <button
+                    type="button"
                     onClick={handleExecuteInvestigation}
                     disabled={executing || !question.trim()}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn disabled:opacity-45"
                   >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>{executing ? "Investigating..." : "Run Investigation"}</span>
+                    {executing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Investigating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Run Investigation</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Planning Error */}
             {planningError && (
-              <div className="p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs flex items-center gap-2">
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/25 text-rose-300 text-xs flex items-center gap-2"
+              >
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{planningError}</span>
               </div>
             )}
 
-            {/* Execution Error */}
             {executionError && (
-              <div className="p-3 rounded-lg border border-rose-900/50 bg-rose-950/20 text-rose-300 text-xs flex items-center gap-2">
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/25 text-rose-300 text-xs flex items-center gap-2"
+              >
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{executionError}</span>
               </div>
@@ -290,65 +353,75 @@ export function InvestigationWorkspace({
 
             {/* Compiled Plan Preview */}
             {plan && (
-              <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-4">
-                <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+              <div className="p-5 rounded-xl cred-card space-y-4 animate-fade-up">
+                <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
                   <div>
-                    <h3 className="text-xs font-semibold text-neutral-200">
-                      Compiled Investigation Plan
+                    <h3 className="font-display text-sm font-bold text-[#F4F4F6]">
+                      Compiled Execution DAG
                     </h3>
-                    <div className="text-[11px] text-neutral-400 mt-0.5 font-mono">
-                      Intent: <span className="text-neutral-200 capitalize">{plan.intent}</span> ·
-                      Confidence: {(plan.confidence * 100).toFixed(0)}%
+                    <div className="text-[11px] text-[#A1A1AA] mt-0.5 font-mono">
+                      Intent:{" "}
+                      <span className="text-indigo-300 capitalize">
+                        {plan.intent.replace(/_/g, " ")}
+                      </span>{" "}
+                      · Confidence: {(plan.confidence * 100).toFixed(0)}%
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={handleExecuteInvestigation}
                     disabled={executing}
-                    className="px-3 py-1.5 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors"
+                    className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 text-[#070709] tactile-btn"
                   >
-                    Execute This Plan
+                    Execute DAG
                   </button>
                 </div>
 
-                {/* Clarification Alert if required */}
                 {plan.requires_clarification && plan.clarification && (
-                  <div className="p-3 rounded border border-amber-900/50 bg-amber-950/20 text-xs text-amber-300 space-y-1">
+                  <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-xs text-amber-200 space-y-2">
                     <div className="font-semibold flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4" />
-                      <span>Clarification Recommended:</span>
+                      <AlertTriangle className="w-4 h-4 text-amber-400" />
+                      <span>Disambiguation Recommended</span>
                     </div>
-                    <p className="text-[11px]">{plan.clarification.question}</p>
+                    <p className="text-[11px] text-amber-200/90">
+                      {plan.clarification.question}
+                    </p>
                     {plan.clarification.candidates.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1">
+                      <div className="flex flex-wrap gap-1.5 pt-1">
                         {plan.clarification.candidates.map((cand, idx) => (
-                          <span
+                          <button
                             key={idx}
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300"
+                            type="button"
+                            onClick={() =>
+                              setQuestion((q) => `${q.trim()} (focus on ${cand})`)
+                            }
+                            className="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 transition-colors"
                           >
-                            {cand}
-                          </span>
+                            + {cand}
+                          </button>
                         ))}
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Column Mappings Traceability */}
                 {((plan.mapped_metrics && plan.mapped_metrics.length > 0) ||
                   (plan.mapped_dimensions && plan.mapped_dimensions.length > 0)) && (
-                  <div className="space-y-1.5 text-xs">
-                    <span className="text-[11px] font-mono text-neutral-400">
-                      Semantic Column Mappings:
+                  <div className="space-y-2 text-xs">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                      Semantic Column Traceability
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {plan.mapped_metrics?.map((m, idx) => (
                         <div
                           key={`metric-${idx}`}
-                          className="p-2 rounded bg-[#141415] border border-neutral-800 flex items-center justify-between text-[11px] font-mono"
+                          className="p-2.5 rounded-lg cred-well flex items-center justify-between text-[11px] font-mono"
                         >
-                          <span className="text-neutral-400 truncate">&ldquo;{m.user_term}&rdquo;</span>
-                          <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0 mx-1" />
-                          <span className="text-neutral-200 font-semibold truncate">
+                          <span className="text-[#A1A1AA] truncate">
+                            &ldquo;{m.user_term}&rdquo;
+                          </span>
+                          <ArrowRight className="w-3 h-3 text-sky-400 shrink-0 mx-1.5" />
+                          <span className="text-[#F4F4F6] font-semibold truncate">
                             {m.mapped_column || "unmapped"}
                           </span>
                         </div>
@@ -356,11 +429,13 @@ export function InvestigationWorkspace({
                       {plan.mapped_dimensions?.map((d, idx) => (
                         <div
                           key={`dim-${idx}`}
-                          className="p-2 rounded bg-[#141415] border border-neutral-800 flex items-center justify-between text-[11px] font-mono"
+                          className="p-2.5 rounded-lg cred-well flex items-center justify-between text-[11px] font-mono"
                         >
-                          <span className="text-neutral-400 truncate">&ldquo;{d.user_term}&rdquo;</span>
-                          <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0 mx-1" />
-                          <span className="text-neutral-200 font-semibold truncate">
+                          <span className="text-[#A1A1AA] truncate">
+                            &ldquo;{d.user_term}&rdquo;
+                          </span>
+                          <ArrowRight className="w-3 h-3 text-emerald-400 shrink-0 mx-1.5" />
+                          <span className="text-[#F4F4F6] font-semibold truncate">
                             {d.mapped_column || "unmapped"}
                           </span>
                         </div>
@@ -369,38 +444,40 @@ export function InvestigationWorkspace({
                   </div>
                 )}
 
-                {/* Plan Steps Sequence */}
+                {/* Connected Visual DAG Timeline */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono text-neutral-400">
-                    Execution Steps DAG ({plan.steps.length} steps):
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                    <GitBranch className="w-3 h-3" />
+                    DAG Execution Pipeline ({plan.steps.length} nodes)
                   </span>
-                  <div className="space-y-2">
+                  <div className="relative pl-5 space-y-2.5 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-white/10">
                     {plan.steps.map((st) => (
                       <div
                         key={st.step_id}
-                        className="p-3 rounded border border-neutral-800 bg-[#141415] flex items-start gap-3 text-xs"
+                        className="relative p-3.5 rounded-xl cred-well text-xs space-y-1.5"
                       >
-                        <div className="w-6 h-6 rounded bg-[#232325] text-neutral-300 font-mono font-semibold flex items-center justify-center shrink-0 text-[11px]">
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-[18px] top-4 w-3.5 h-3.5 rounded-full bg-[#18181E] border border-indigo-400/60 flex items-center justify-center text-[8px] font-mono text-indigo-300"
+                        >
                           {st.step_number}
+                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#F4F4F6]">
+                            {st.description}
+                          </span>
+                          <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white/5 border border-white/[0.08] text-[#A1A1AA] shrink-0">
+                            {st.target_engine} · {st.operation_type}
+                          </span>
                         </div>
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-neutral-200">
-                              {st.description}
-                            </span>
-                            <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400">
-                              {st.target_engine} · {st.operation_type}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-neutral-400 font-mono">
-                            Expected: {st.expected_output}
-                          </div>
-                          {st.depends_on.length > 0 && (
-                            <div className="text-[10px] text-neutral-400 font-mono">
-                              Depends on: {st.depends_on.join(", ")}
-                            </div>
-                          )}
+                        <div className="text-[11px] text-[#A1A1AA] font-mono">
+                          Expected: {st.expected_output}
                         </div>
+                        {st.depends_on.length > 0 && (
+                          <div className="text-[10px] text-[#71717A] font-mono">
+                            Depends on: {st.depends_on.join(", ")}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -409,38 +486,41 @@ export function InvestigationWorkspace({
             )}
           </div>
 
-          {/* Past Investigations Sidebar (1 col) */}
+          {/* Past Investigations Sidebar */}
           <div className="space-y-3">
-            <div className="text-xs font-semibold text-neutral-200 flex items-center justify-between">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#A1A1AA] flex items-center justify-between">
               <span>Past Investigations ({history.length})</span>
-              {historyLoading && <span className="text-[10px] text-neutral-400">loading...</span>}
+              {historyLoading && (
+                <span className="text-[10px] text-[#71717A]">syncing...</span>
+              )}
             </div>
 
             {history.length === 0 ? (
-              <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] text-center text-xs text-neutral-400">
-                No investigations performed on this dataset yet.
+              <div className="p-6 rounded-xl cred-surface text-center text-xs text-[#71717A]">
+                No archived investigations for this dataset yet.
               </div>
             ) : (
-              <div className="space-y-2 max-h-[500px] overflow-y-auto">
+              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
                 {history.map((inv) => (
-                  <div
+                  <SpotlightCard
                     key={inv.investigation_id}
+                    interactive
                     onClick={() => loadInvestigationDetails(inv.investigation_id)}
-                    className="p-3 rounded-lg border border-neutral-800 bg-[#19191b] hover:bg-[#202023] cursor-pointer transition-colors space-y-2"
+                    className="!p-3.5 cursor-pointer space-y-2"
                   >
-                    <div className="flex items-start justify-between gap-1">
-                      <div className="text-xs font-medium text-neutral-200 line-clamp-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-medium text-[#F4F4F6] line-clamp-2">
                         {inv.question}
                       </div>
                       {getStatusBadge(inv.status)}
                     </div>
-
-                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400">
-                      <span>{inv.completed_steps}/{inv.step_count} steps</span>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#A1A1AA] tabular-nums">
+                      <span>
+                        {inv.completed_steps}/{inv.step_count} steps
+                      </span>
                       <span>{inv.finding_count} findings</span>
                     </div>
-
-                    <div className="text-[10px] text-neutral-400 font-mono">
+                    <div className="text-[10px] text-[#71717A] font-mono">
                       {new Date(inv.created_at).toLocaleDateString(undefined, {
                         month: "short",
                         day: "numeric",
@@ -448,7 +528,7 @@ export function InvestigationWorkspace({
                         minute: "2-digit",
                       })}
                     </div>
-                  </div>
+                  </SpotlightCard>
                 ))}
               </div>
             )}
@@ -456,104 +536,161 @@ export function InvestigationWorkspace({
         </div>
       )}
 
-      {/* VIEW: EXECUTION TELEMETRY & FINDINGS */}
+      {/* EXECUTION TELEMETRY & FINDINGS VIEW */}
       {viewMode === "execution" && investigation && (
-        <div className="space-y-6">
-          {/* Header Summary Banner */}
-          <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="space-y-6 animate-fade-up">
+          <div className="p-5 rounded-xl cred-card space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-neutral-200">Investigation Record</span>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
+                    Investigation Record
+                  </span>
                   {getStatusBadge(investigation.status)}
                 </div>
-                <h3 className="text-sm font-semibold text-neutral-100">&ldquo;{investigation.question}&rdquo;</h3>
+                <h3 className="font-display text-base font-bold text-[#F4F4F6]">
+                  &ldquo;{investigation.question}&rdquo;
+                </h3>
               </div>
 
               {investigation.report && (
                 <button
+                  type="button"
                   onClick={() => setViewMode("report")}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-neutral-100 hover:bg-white text-neutral-900 transition-colors shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 text-[#070709] shadow-[inset_0_1px_0_#ffffff] tactile-btn shrink-0"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>View Full Executive Report</span>
+                  <span>Open Executive Report</span>
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-neutral-800/80 text-xs font-mono">
-              <div>
-                <span className="text-neutral-400 text-[11px]">Steps Completed</span>
-                <div className="text-neutral-200 mt-0.5">
-                  {investigation.step_records.filter((s) => s.status === "completed").length} of{" "}
-                  {investigation.step_records.length}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-white/[0.07] text-xs font-mono">
+              <div className="p-2.5 rounded-lg cred-well">
+                <span className="text-[#71717A] text-[10px] uppercase">
+                  Steps Completed
+                </span>
+                <div className="text-[#F4F4F6] font-semibold mt-0.5 tabular-nums">
+                  {
+                    investigation.step_records.filter(
+                      (s) => s.status === "completed"
+                    ).length
+                  }{" "}
+                  / {investigation.step_records.length}
                 </div>
               </div>
-              <div>
-                <span className="text-neutral-400 text-[11px]">Evidence Pieces</span>
-                <div className="text-neutral-200 mt-0.5">{investigation.evidence.length} collected</div>
+              <div className="p-2.5 rounded-lg cred-well">
+                <span className="text-[#71717A] text-[10px] uppercase">
+                  Evidence Records
+                </span>
+                <div className="text-sky-400 font-semibold mt-0.5 tabular-nums">
+                  {investigation.evidence.length} bound
+                </div>
               </div>
-              <div>
-                <span className="text-neutral-400 text-[11px]">Verified Findings</span>
-                <div className="text-neutral-200 mt-0.5">{investigation.findings.length} findings</div>
+              <div className="p-2.5 rounded-lg cred-well">
+                <span className="text-[#71717A] text-[10px] uppercase">
+                  Verified Findings
+                </span>
+                <div className="text-emerald-400 font-semibold mt-0.5 tabular-nums">
+                  {investigation.findings.length} insights
+                </div>
               </div>
-              <div>
-                <span className="text-neutral-400 text-[11px]">Investigation ID</span>
-                <div className="text-neutral-400 truncate mt-0.5" title={investigation.investigation_id}>
+              <div className="p-2.5 rounded-lg cred-well">
+                <span className="text-[#71717A] text-[10px] uppercase">
+                  Investigation ID
+                </span>
+                <div
+                  className="text-[#A1A1AA] truncate mt-0.5"
+                  title={investigation.investigation_id}
+                >
                   {investigation.investigation_id.slice(0, 12)}...
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Telemetry Grid: Steps on Left, Evidence / Finding Inspector on Right */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Left: Step Telemetry Log */}
-            <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
-              <div className="p-3 border-b border-neutral-800 text-xs font-semibold text-neutral-200">
-                Execution Telemetry Steps
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Connected DAG Telemetry */}
+            <div className="rounded-xl cred-surface overflow-hidden">
+              <div className="p-4 border-b border-white/[0.07] flex items-center justify-between">
+                <span className="font-display text-xs font-bold text-[#F4F4F6]">
+                  Live DAG Step Telemetry
+                </span>
+                <span className="text-[10px] font-mono text-[#71717A]">
+                  Click evidence IDs to inspect
+                </span>
               </div>
-              <div className="p-3 space-y-2 max-h-[500px] overflow-y-auto">
+              <div className="p-4 pl-8 relative space-y-3 max-h-[540px] overflow-y-auto before:content-[''] before:absolute before:left-[22px] before:top-6 before:bottom-6 before:w-px before:bg-white/10">
                 {investigation.step_records.map((step) => (
                   <div
                     key={step.step_id}
-                    className="p-3 rounded border border-neutral-800/80 bg-[#141415] space-y-2 text-xs"
+                    className={`relative p-3.5 rounded-xl cred-well space-y-2 text-xs ${
+                      step.status === "running"
+                        ? "border-indigo-400/50"
+                        : step.status === "failed"
+                        ? "border-rose-500/40"
+                        : ""
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[22px] top-4 bg-[#0C0C0F] rounded-full"
+                    >
+                      {step.status === "completed" ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      ) : step.status === "failed" ? (
+                        <XCircle className="w-4 h-4 text-rose-400" />
+                      ) : (
+                        <Loader2 className="w-4 h-4 text-indigo-400 animate-spin" />
+                      )}
+                    </span>
+
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-neutral-400">Step {step.step_number}:</span>
-                        <span className="font-semibold text-neutral-200 capitalize">
-                          {step.operation_type.replace("_", " ")}
+                        <span className="font-mono text-[#71717A]">
+                          #{step.step_number}
+                        </span>
+                        <span className="font-semibold text-[#F4F4F6] capitalize">
+                          {step.operation_type.replace(/_/g, " ")}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 font-mono text-[11px]">
-                        {step.duration_ms !== null && step.duration_ms !== undefined && (
-                          <span className="text-neutral-400">{step.duration_ms.toFixed(1)}ms</span>
-                        )}
-                        <span
-                          className={`px-1.5 py-0.2 rounded uppercase text-[10px] ${
-                            step.status === "completed"
-                              ? "bg-emerald-950/60 text-emerald-300 border border-emerald-800"
-                              : step.status === "failed"
-                              ? "bg-rose-950/60 text-rose-300 border border-rose-800"
-                              : "bg-neutral-800 text-neutral-400"
-                          }`}
-                        >
-                          {step.status}
+                      <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                        {step.duration_ms !== null &&
+                          step.duration_ms !== undefined && (
+                            <span className="text-emerald-400">
+                              {step.duration_ms.toFixed(1)} ms
+                            </span>
+                          )}
+                        <span className="px-1.5 py-0.2 rounded bg-white/5 text-[#A1A1AA] uppercase text-[10px]">
+                          {step.target_engine}
                         </span>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-neutral-400 font-mono">
-                      Engine: {step.target_engine} · Evidence IDs:{" "}
-                      {step.evidence_ids && step.evidence_ids.length > 0
-                        ? step.evidence_ids.join(", ")
-                        : "none"}
-                    </div>
+                    {step.evidence_ids && step.evidence_ids.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                        <span className="text-[#71717A]">Evidence:</span>
+                        {step.evidence_ids.map((eid) => (
+                          <button
+                            key={eid}
+                            type="button"
+                            onClick={() => {
+                              const ev = investigation.evidence.find(
+                                (e) => e.evidence_id === eid
+                              );
+                              if (ev) setSelectedEvidence(ev);
+                            }}
+                            className="px-2 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 text-sky-300 transition-colors"
+                          >
+                            {eid}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     {step.error_message && (
-                      <div className="p-2 rounded bg-rose-950/20 border border-rose-900/50 text-rose-300 text-[11px] font-mono">
-                        Error: {step.error_message}
+                      <div className="p-2 rounded bg-rose-950/30 border border-rose-500/30 text-rose-300 text-[11px] font-mono">
+                        {step.error_message}
                       </div>
                     )}
                   </div>
@@ -561,99 +698,123 @@ export function InvestigationWorkspace({
               </div>
             </div>
 
-            {/* Right: Verified Findings & Evidence Provenance */}
-            <div className="space-y-4">
-              {/* Findings List */}
-              <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
-                <div className="p-3 border-b border-neutral-800 text-xs font-semibold text-neutral-200">
-                  Verified Insights &amp; Findings ({investigation.findings.length})
-                </div>
-                <div className="p-3 space-y-2.5 max-h-[260px] overflow-y-auto">
-                  {investigation.findings.length === 0 ? (
-                    <div className="text-xs text-neutral-400 py-6 text-center">
-                      No findings generated for this investigation.
-                    </div>
-                  ) : (
-                    investigation.findings.map((fnd) => (
-                      <div
-                        key={fnd.finding_id}
-                        className="p-3 rounded border border-neutral-800/80 bg-[#141415] space-y-1.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-neutral-100">{fnd.title}</span>
-                          <span
-                            className={`font-mono text-[10px] uppercase px-1.5 py-0.5 rounded border ${
-                              fnd.verification_status === "verified"
-                                ? "bg-emerald-950/50 border-emerald-800 text-emerald-300"
-                                : "bg-amber-950/50 border-amber-800 text-amber-300"
-                            }`}
-                          >
-                            {fnd.verification_status}
-                          </span>
-                        </div>
-                        <p className="text-neutral-300 text-[11px] leading-relaxed">
-                          {fnd.description}
-                        </p>
-                        {fnd.supporting_evidence_ids.length > 0 && (
-                          <div className="text-[10px] font-mono text-neutral-400 flex items-center gap-1.5 pt-1">
-                            <span>Evidence IDs:</span>
-                            {fnd.supporting_evidence_ids.map((eid) => (
-                              <button
-                                key={eid}
-                                onClick={() => {
-                                  const ev = investigation.evidence.find((e) => e.evidence_id === eid);
-                                  if (ev) setSelectedEvidence(ev);
-                                }}
-                                className="underline hover:text-neutral-200"
-                              >
-                                {eid}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
+            {/* Verified Insights */}
+            <div className="rounded-xl cred-surface overflow-hidden">
+              <div className="p-4 border-b border-white/[0.07] flex items-center justify-between">
+                <span className="font-display text-xs font-bold text-[#F4F4F6]">
+                  Verified Findings ({investigation.findings.length})
+                </span>
+                <span className="text-[10px] font-mono text-[#71717A]">
+                  Provenance-checked
+                </span>
               </div>
-
-              {/* Evidence Inspector */}
-              <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
-                <div className="p-3 border-b border-neutral-800 text-xs font-semibold text-neutral-200 flex items-center justify-between">
-                  <span>Supporting Evidence Records ({investigation.evidence.length})</span>
-                  {selectedEvidence && (
-                    <button
-                      onClick={() => setSelectedEvidence(null)}
-                      className="text-[11px] text-neutral-400 hover:text-neutral-200"
-                    >
-                      Clear selection
-                    </button>
-                  )}
-                </div>
-                <div className="p-3 space-y-2 max-h-[220px] overflow-y-auto">
-                  {(selectedEvidence ? [selectedEvidence] : investigation.evidence).map((ev) => (
+              <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto">
+                {investigation.findings.length === 0 ? (
+                  <div className="text-xs text-[#71717A] py-10 text-center">
+                    No findings generated for this investigation.
+                  </div>
+                ) : (
+                  investigation.findings.map((fnd) => (
                     <div
-                      key={ev.evidence_id}
-                      className="p-2.5 rounded border border-neutral-800 bg-[#141415] text-xs font-mono space-y-1"
+                      key={fnd.finding_id}
+                      className="p-4 rounded-xl cred-well space-y-2 text-xs"
                     >
-                      <div className="flex items-center justify-between text-neutral-200 font-semibold text-[11px]">
-                        <span>{ev.evidence_id}</span>
-                        <span className="text-neutral-400 uppercase text-[10px]">{ev.operation_type}</span>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-display font-bold text-[#F4F4F6]">
+                          {fnd.title}
+                        </span>
+                        <span
+                          className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded border shrink-0 ${
+                            fnd.verification_status === "verified"
+                              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                              : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                          }`}
+                        >
+                          {fnd.verification_status}
+                        </span>
                       </div>
-                      <div className="text-[10px] text-neutral-400">
-                        Formula / Computation: {ev.calculation_formula || "Standard statistical evaluation"}
-                      </div>
-                      <div className="text-[10px] text-neutral-400">
-                        Sample Size: {ev.sample_size.toLocaleString()} · Columns: {ev.referenced_columns.join(", ")}
-                      </div>
+                      <p className="text-[#D4D4D8] text-[11px] leading-relaxed">
+                        {fnd.description}
+                      </p>
+                      {fnd.supporting_evidence_ids.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
+                          <span className="text-[#71717A]">Verify:</span>
+                          {fnd.supporting_evidence_ids.map((eid) => (
+                            <button
+                              key={eid}
+                              type="button"
+                              onClick={() => {
+                                const ev = investigation.evidence.find(
+                                  (e) => e.evidence_id === eid
+                                );
+                                if (ev) setSelectedEvidence(ev);
+                              }}
+                              className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[#F4F4F6] transition-colors"
+                            >
+                              {eid}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Evidence Provenance Inspector Drawer */}
+      <InspectorDrawer
+        isOpen={Boolean(selectedEvidence)}
+        onClose={() => setSelectedEvidence(null)}
+        title={`Evidence ${selectedEvidence?.evidence_id ?? ""}`}
+        subtitle={
+          selectedEvidence
+            ? `${selectedEvidence.execution_engine} · N = ${selectedEvidence.sample_size.toLocaleString()}`
+            : undefined
+        }
+        badge={
+          selectedEvidence && (
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded cred-well text-sky-400">
+              {selectedEvidence.operation_type}
+            </span>
+          )
+        }
+      >
+        {selectedEvidence && (
+          <div className="space-y-4 text-xs font-mono">
+            <div className="p-3.5 rounded-xl cred-well space-y-1">
+              <div className="text-[10px] uppercase text-[#71717A]">
+                Formula / Computation
+              </div>
+              <div className="text-[#F4F4F6]">
+                {selectedEvidence.calculation_formula ||
+                  "Deterministic statistical execution"}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl cred-well space-y-1">
+              <div className="text-[10px] uppercase text-[#71717A]">
+                Referenced Columns
+              </div>
+              <div className="text-sky-300">
+                {selectedEvidence.referenced_columns.join(", ") || "All columns"}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl cred-well space-y-2">
+              <div className="text-[10px] uppercase text-[#71717A]">
+                Result Snapshot
+              </div>
+              <pre className="text-[11px] text-[#D4D4D8] overflow-x-auto whitespace-pre-wrap break-words">
+                {JSON.stringify(selectedEvidence.result_summary, null, 2)}
+              </pre>
+            </div>
+          </div>
+        )}
+      </InspectorDrawer>
     </div>
   );
 }

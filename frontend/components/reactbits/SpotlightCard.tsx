@@ -6,12 +6,14 @@ interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   className?: string;
   spotlightColor?: string;
+  interactive?: boolean;
 }
 
 export function SpotlightCard({
   children,
   className = "",
-  spotlightColor = "rgba(255, 255, 255, 0.08)",
+  spotlightColor = "rgba(255, 255, 255, 0.07)",
+  interactive = false,
   onClick,
   ...props
 }: SpotlightCardProps) {
@@ -29,13 +31,11 @@ export function SpotlightCard({
     });
   };
 
-  const handleMouseEnter = () => {
-    setOpacity(1);
-  };
+  const handleMouseEnter = () => setOpacity(1);
+  const handleMouseLeave = () => setOpacity(0);
 
-  const handleMouseLeave = () => {
-    setOpacity(0);
-  };
+  const baseSurface =
+    interactive || onClick ? "cred-card-interactive" : "cred-card";
 
   return (
     <div
@@ -44,14 +44,27 @@ export function SpotlightCard({
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`relative overflow-hidden rounded-xl border border-neutral-800 bg-[#19191b] p-6 shadow-md transition-all duration-300 ${className}`}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+              }
+            }
+          : undefined
+      }
+      className={`relative overflow-hidden rounded-xl ${baseSurface} p-5 ${className}`}
       {...props}
     >
       <div
+        aria-hidden="true"
         className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300 z-10"
         style={{
           opacity,
-          background: `radial-gradient(400px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 55%)`,
+          background: `radial-gradient(380px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 60%)`,
         }}
       />
       <div className="relative z-20 h-full">{children}</div>

@@ -1,21 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { InvestigationReport, FindingRecord, EvidenceRecord } from "@/types/api";
+import { InvestigationReport, EvidenceRecord } from "@/types/api";
 import {
-  FileText,
-  ShieldCheck,
-  CheckCircle2,
   AlertTriangle,
   Info,
   ArrowLeft,
   Calendar,
-  Layers,
   Database,
   Printer,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import { InspectorDrawer } from "@/components/ui/InspectorDrawer";
 
 interface InvestigationReportViewProps {
   report: InvestigationReport;
@@ -26,54 +23,65 @@ export function InvestigationReportView({
   report,
   onBackToTelemetry,
 }: InvestigationReportViewProps) {
-  const [activeEvidenceFilter, setActiveEvidenceFilter] = useState<string | null>(null);
-  const [expandedFindings, setExpandedFindings] = useState<Record<string, boolean>>({});
+  const [activeEvidenceFilter, setActiveEvidenceFilter] = useState<string | null>(
+    null
+  );
+  const [expandedFindings, setExpandedFindings] = useState<
+    Record<string, boolean>
+  >({});
+  const [drawerEvidence, setDrawerEvidence] = useState<EvidenceRecord | null>(
+    null
+  );
 
   const toggleFinding = (id: string) => {
     setExpandedFindings((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const filteredEvidence = activeEvidenceFilter
-    ? report.supporting_evidence.filter((e) => e.evidence_id === activeEvidenceFilter)
+    ? report.supporting_evidence.filter(
+        (e) => e.evidence_id === activeEvidenceFilter
+      )
     : report.supporting_evidence;
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-12">
+    <div className="space-y-8 max-w-5xl mx-auto pb-12 animate-fade-up">
       {/* Header Actions */}
-      <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+      <div className="flex items-center justify-between border-b border-white/[0.07] pb-4 no-print">
         {onBackToTelemetry ? (
           <button
+            type="button"
             onClick={onBackToTelemetry}
-            className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-neutral-200 transition-colors"
+            className="flex items-center gap-1.5 text-xs font-mono text-[#A1A1AA] hover:text-[#F4F4F6] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Telemetry</span>
+            <span>Back to DAG Telemetry</span>
           </button>
         ) : (
           <div />
         )}
 
         <button
+          type="button"
           onClick={() => window.print()}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-[#19191b] hover:bg-neutral-800 border border-neutral-700/80 text-neutral-300 transition-colors"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg cred-well hover:border-white/20 text-[#D4D4D8] hover:text-white transition-colors tactile-btn"
         >
           <Printer className="w-3.5 h-3.5" />
-          <span>Export / Print</span>
+          <span>Export / Print Report</span>
         </button>
       </div>
 
       {/* Report Header Card */}
-      <div className="p-6 rounded-xl border border-neutral-800 bg-[#141415] space-y-4">
+      <div className="p-6 sm:p-8 rounded-2xl cred-card print-reset space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2">
-            <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
-              Executive Investigation Report
+            <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[#D4D4D8]">
+              Executive Investigation Brief
             </span>
-            <span className="text-xs text-neutral-400 font-mono">
+            <span className="text-[11px] text-[#71717A] font-mono">
               ID: {report.report_id.slice(0, 8)}
             </span>
           </div>
-          <div className="text-xs text-neutral-400 flex items-center gap-1.5 font-mono">
+          <div className="text-xs text-[#A1A1AA] flex items-center gap-1.5 font-mono">
             <Calendar className="w-3.5 h-3.5" />
             <span>
               {new Date(report.generated_at).toLocaleDateString(undefined, {
@@ -88,36 +96,36 @@ export function InvestigationReportView({
         </div>
 
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-100">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#F4F4F6] leading-snug">
             {report.original_question}
           </h1>
-          <div className="text-xs text-neutral-400 mt-1 font-mono flex items-center gap-2">
-            <Database className="w-3.5 h-3.5 text-neutral-500" />
+          <div className="text-xs text-[#A1A1AA] mt-2 font-mono flex flex-wrap items-center gap-2">
+            <Database className="w-3.5 h-3.5 text-sky-400" />
             <span>Dataset: {report.dataset_filename}</span>
             <span>·</span>
-            <span>Investigation ID: {report.investigation_id.slice(0, 8)}</span>
+            <span>Investigation: {report.investigation_id.slice(0, 8)}</span>
           </div>
         </div>
       </div>
 
-      {/* Executive Summary Narrative */}
+      {/* Executive Summary */}
       <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+        <h2 className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#71717A]">
           Executive Summary
         </h2>
-        <div className="p-5 rounded-lg border border-neutral-800 bg-[#19191b] text-sm text-neutral-200 leading-relaxed font-sans whitespace-pre-line">
+        <div className="p-6 rounded-xl cred-surface print-reset text-sm text-[#D4D4D8] leading-relaxed font-sans whitespace-pre-line">
           {report.executive_summary}
         </div>
       </section>
 
-      {/* Key Verified Findings */}
+      {/* Verified Findings */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <h2 className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#71717A]">
             Verified Findings ({report.key_findings.length})
           </h2>
-          <span className="text-[11px] text-neutral-400">
-            Each finding is verified against deterministic computation.
+          <span className="text-[11px] font-mono text-[#71717A]">
+            Bound to deterministic statistical computations
           </span>
         </div>
 
@@ -127,51 +135,55 @@ export function InvestigationReportView({
             return (
               <div
                 key={finding.finding_id}
-                className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden transition-colors"
+                className="rounded-xl cred-surface print-reset overflow-hidden"
               >
-                <div
+                <button
+                  type="button"
                   onClick={() => toggleFinding(finding.finding_id)}
-                  className="p-4 cursor-pointer hover:bg-[#202023] flex items-start justify-between gap-3"
+                  className="w-full text-left p-4 sm:p-5 hover:bg-white/[0.03] flex items-start justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-neutral-100">
+                      <span className="font-display text-sm font-bold text-[#F4F4F6]">
                         {finding.title}
                       </span>
                       <span
                         className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded border ${
                           finding.verification_status === "verified"
-                            ? "bg-emerald-950/60 border-emerald-800 text-emerald-300"
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
                             : finding.verification_status === "partially_verified"
-                            ? "bg-amber-950/60 border-amber-800 text-amber-300"
-                            : "bg-neutral-800 border-neutral-700 text-neutral-400"
+                            ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                            : "cred-well text-[#A1A1AA]"
                         }`}
                       >
                         {finding.verification_status}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-400">
+                      <span className="text-[10px] font-mono text-[#A1A1AA] tabular-nums">
                         Conf: {(finding.confidence_score * 100).toFixed(0)}%
                       </span>
                     </div>
-                    <p className="text-xs text-neutral-300 leading-relaxed">
+                    <p className="text-xs text-[#D4D4D8] leading-relaxed">
                       {finding.description}
                     </p>
                   </div>
 
-                  <div className="text-neutral-400 shrink-0 mt-1">
-                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  <div className="text-[#A1A1AA] shrink-0 mt-1">
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
                   </div>
-                </div>
+                </button>
 
-                {/* Collapsible Details */}
                 {isExpanded && (
-                  <div className="p-4 border-t border-neutral-800 bg-[#141415] space-y-3 text-xs">
+                  <div className="p-4 sm:p-5 border-t border-white/[0.06] bg-[#0C0C0F] print-reset space-y-3 text-xs">
                     {finding.verification_notes && (
                       <div>
-                        <span className="text-[11px] font-mono text-neutral-400">
-                          Verification Audit Notes:
+                        <span className="text-[10px] font-mono uppercase text-[#71717A]">
+                          Verification Audit Notes
                         </span>
-                        <p className="text-neutral-300 text-[11px] mt-0.5">
+                        <p className="text-[#D4D4D8] text-[11px] mt-1">
                           {finding.verification_notes}
                         </p>
                       </div>
@@ -179,15 +191,22 @@ export function InvestigationReportView({
 
                     {finding.supporting_evidence_ids.length > 0 && (
                       <div>
-                        <span className="text-[11px] font-mono text-neutral-400">
-                          Supporting Evidence Traceability:
+                        <span className="text-[10px] font-mono uppercase text-[#71717A]">
+                          Supporting Evidence Traceability
                         </span>
-                        <div className="flex flex-wrap gap-1.5 mt-1">
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
                           {finding.supporting_evidence_ids.map((eid) => (
                             <button
                               key={eid}
-                              onClick={() => setActiveEvidenceFilter(eid)}
-                              className="font-mono text-[11px] px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-neutral-700/80"
+                              type="button"
+                              onClick={() => {
+                                setActiveEvidenceFilter(eid);
+                                const ev = report.supporting_evidence.find(
+                                  (e) => e.evidence_id === eid
+                                );
+                                if (ev) setDrawerEvidence(ev);
+                              }}
+                              className="font-mono text-[11px] px-2.5 py-0.5 rounded-md cred-well hover:border-white/20 text-sky-300 transition-colors"
                             >
                               {eid}
                             </button>
@@ -198,10 +217,10 @@ export function InvestigationReportView({
 
                     {finding.limitations && finding.limitations.length > 0 && (
                       <div>
-                        <span className="text-[11px] font-mono text-neutral-400">
-                          Finding Limitations:
+                        <span className="text-[10px] font-mono uppercase text-[#71717A]">
+                          Finding Limitations
                         </span>
-                        <ul className="list-disc list-inside text-[11px] text-neutral-400 mt-0.5 space-y-0.5">
+                        <ul className="list-disc list-inside text-[11px] text-[#A1A1AA] mt-1 space-y-0.5">
                           {finding.limitations.map((lim, idx) => (
                             <li key={idx}>{lim}</li>
                           ))}
@@ -216,50 +235,59 @@ export function InvestigationReportView({
         </div>
       </section>
 
-      {/* Supporting Evidence Provenance Table */}
+      {/* Supporting Evidence Table */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <h2 className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#71717A]">
             Supporting Evidence Provenance ({report.supporting_evidence.length})
           </h2>
           {activeEvidenceFilter && (
             <button
+              type="button"
               onClick={() => setActiveEvidenceFilter(null)}
-              className="text-xs text-neutral-400 hover:text-neutral-200 underline font-mono"
+              className="text-xs text-sky-400 hover:underline font-mono"
             >
               Show all evidence ({report.supporting_evidence.length})
             </button>
           )}
         </div>
 
-        <div className="rounded-lg border border-neutral-800 bg-[#19191b] overflow-hidden">
+        <div className="rounded-xl cred-surface print-reset overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono border-collapse">
               <thead>
-                <tr className="border-b border-neutral-800 bg-[#141415] text-neutral-400 text-[11px]">
-                  <th className="py-2.5 px-3">Evidence ID</th>
-                  <th className="py-2.5 px-3">Operation</th>
-                  <th className="py-2.5 px-3">Engine</th>
-                  <th className="py-2.5 px-3">Sample Size</th>
-                  <th className="py-2.5 px-3">Referenced Columns</th>
-                  <th className="py-2.5 px-3">Formula / Method</th>
+                <tr className="border-b border-white/[0.07] bg-[#0C0C0F] text-[#71717A] text-[10px] uppercase">
+                  <th className="py-2.5 px-3.5">Evidence ID</th>
+                  <th className="py-2.5 px-3.5">Operation</th>
+                  <th className="py-2.5 px-3.5">Engine</th>
+                  <th className="py-2.5 px-3.5">Sample Size</th>
+                  <th className="py-2.5 px-3.5">Columns</th>
+                  <th className="py-2.5 px-3.5">Computation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800/60 text-neutral-300 text-[11px]">
+              <tbody className="divide-y divide-white/[0.05] text-[#D4D4D8] text-[11px]">
                 {filteredEvidence.map((ev) => (
-                  <tr key={ev.evidence_id} className="hover:bg-[#202023] transition-colors">
-                    <td className="py-2.5 px-3 font-semibold text-neutral-200">
+                  <tr
+                    key={ev.evidence_id}
+                    onClick={() => setDrawerEvidence(ev)}
+                    className="hover:bg-white/[0.04] cursor-pointer transition-colors"
+                  >
+                    <td className="py-2.5 px-3.5 font-semibold text-sky-300">
                       {ev.evidence_id}
                     </td>
-                    <td className="py-2.5 px-3 uppercase text-[10px] text-neutral-400">
+                    <td className="py-2.5 px-3.5 uppercase text-[10px] text-[#A1A1AA]">
                       {ev.operation_type}
                     </td>
-                    <td className="py-2.5 px-3 text-neutral-400">{ev.execution_engine}</td>
-                    <td className="py-2.5 px-3">{ev.sample_size.toLocaleString()}</td>
-                    <td className="py-2.5 px-3 text-neutral-400 max-w-xs truncate">
+                    <td className="py-2.5 px-3.5 text-[#A1A1AA]">
+                      {ev.execution_engine}
+                    </td>
+                    <td className="py-2.5 px-3.5 tabular-nums">
+                      {ev.sample_size.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3.5 text-[#A1A1AA] max-w-xs truncate">
                       {ev.referenced_columns.join(", ")}
                     </td>
-                    <td className="py-2.5 px-3 text-neutral-400 max-w-sm truncate">
+                    <td className="py-2.5 px-3.5 text-[#A1A1AA] max-w-sm truncate">
                       {ev.calculation_formula || "Direct calculation"}
                     </td>
                   </tr>
@@ -270,59 +298,90 @@ export function InvestigationReportView({
         </div>
       </section>
 
-      {/* Limitations, Assumptions & Unanswered Questions */}
+      {/* Limitations & Unanswered Questions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Limitations & Assumptions */}
-        {report.limitations_and_assumptions && report.limitations_and_assumptions.length > 0 && (
-          <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-2">
-            <h3 className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <span>Limitations &amp; Analytical Assumptions</span>
-            </h3>
-            <ul className="list-disc list-inside text-xs text-neutral-400 space-y-1">
-              {report.limitations_and_assumptions.map((item, idx) => (
-                <li key={idx} className="leading-relaxed">
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {report.limitations_and_assumptions &&
+          report.limitations_and_assumptions.length > 0 && (
+            <div className="p-4 rounded-xl cred-surface print-reset space-y-2">
+              <h3 className="font-display text-xs font-bold text-[#F4F4F6] flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-400" />
+                <span>Limitations &amp; Analytical Assumptions</span>
+              </h3>
+              <ul className="list-disc list-inside text-xs text-[#A1A1AA] space-y-1">
+                {report.limitations_and_assumptions.map((item, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        {/* Unanswered Questions */}
-        {report.unanswered_questions && report.unanswered_questions.length > 0 && (
-          <div className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-2">
-            <h3 className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-blue-400" />
-              <span>Open &amp; Unanswered Questions</span>
-            </h3>
-            <ul className="list-disc list-inside text-xs text-neutral-400 space-y-1">
-              {report.unanswered_questions.map((item, idx) => (
-                <li key={idx} className="leading-relaxed">
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {report.unanswered_questions &&
+          report.unanswered_questions.length > 0 && (
+            <div className="p-4 rounded-xl cred-surface print-reset space-y-2">
+              <h3 className="font-display text-xs font-bold text-[#F4F4F6] flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-sky-400" />
+                <span>Open &amp; Unanswered Questions</span>
+              </h3>
+              <ul className="list-disc list-inside text-xs text-[#A1A1AA] space-y-1">
+                {report.unanswered_questions.map((item, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
       </div>
 
-      {/* Investigation Methodology Steps */}
+      {/* Methodology */}
       {report.methodology && report.methodology.length > 0 && (
-        <section className="p-4 rounded-lg border border-neutral-800 bg-[#19191b] space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+        <section className="p-4 rounded-xl cred-surface print-reset space-y-2">
+          <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#71717A]">
             Investigation Methodology
           </h3>
-          <div className="space-y-1 text-xs text-neutral-300 font-mono">
+          <div className="space-y-1 text-xs text-[#D4D4D8] font-mono">
             {report.methodology.map((m, idx) => (
               <div key={idx} className="flex items-start gap-2">
-                <span className="text-neutral-500">{idx + 1}.</span>
+                <span className="text-[#71717A]">{idx + 1}.</span>
                 <span>{m}</span>
               </div>
             ))}
           </div>
         </section>
       )}
+
+      {/* Evidence Detail Drawer */}
+      <InspectorDrawer
+        isOpen={Boolean(drawerEvidence)}
+        onClose={() => setDrawerEvidence(null)}
+        title={`Evidence ${drawerEvidence?.evidence_id ?? ""}`}
+        subtitle={
+          drawerEvidence
+            ? `${drawerEvidence.execution_engine} · N = ${drawerEvidence.sample_size.toLocaleString()}`
+            : undefined
+        }
+      >
+        {drawerEvidence && (
+          <div className="space-y-4 text-xs font-mono">
+            <div className="p-3.5 rounded-xl cred-well space-y-1">
+              <div className="text-[10px] uppercase text-[#71717A]">Formula</div>
+              <div className="text-[#F4F4F6]">
+                {drawerEvidence.calculation_formula || "Standard evaluation"}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl cred-well space-y-2">
+              <div className="text-[10px] uppercase text-[#71717A]">
+                Result Summary
+              </div>
+              <pre className="text-[11px] text-[#D4D4D8] overflow-x-auto whitespace-pre-wrap break-words">
+                {JSON.stringify(drawerEvidence.result_summary, null, 2)}
+              </pre>
+            </div>
+          </div>
+        )}
+      </InspectorDrawer>
     </div>
   );
 }

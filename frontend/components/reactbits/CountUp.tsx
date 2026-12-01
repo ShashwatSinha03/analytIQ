@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 interface CountUpProps {
   to: number;
   from?: number;
-  duration?: number; // in seconds
+  duration?: number;
   separator?: string;
   decimals?: number;
   prefix?: string;
@@ -16,7 +16,7 @@ interface CountUpProps {
 export function CountUp({
   to,
   from = 0,
-  duration = 1.2,
+  duration = 1.0,
   separator = ",",
   decimals = 0,
   prefix = "",
@@ -26,17 +26,22 @@ export function CountUp({
   const [current, setCurrent] = useState(from);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        setCurrent(to);
+        return;
+      }
+    }
+
     let startTime: number | null = null;
     let animationFrameId: number;
 
     const animate = (timestamp: number) => {
       if (!startTime) startTime = timestamp;
       const progress = Math.min((timestamp - startTime) / (duration * 1000), 1);
-      // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
-      const value = from + (to - from) * eased;
-
-      setCurrent(value);
+      setCurrent(from + (to - from) * eased);
 
       if (progress < 1) {
         animationFrameId = requestAnimationFrame(animate);
@@ -46,7 +51,6 @@ export function CountUp({
     };
 
     animationFrameId = requestAnimationFrame(animate);
-
     return () => cancelAnimationFrame(animationFrameId);
   }, [to, from, duration]);
 
@@ -59,7 +63,7 @@ export function CountUp({
   const display = separator ? formatted.replace(/,/g, separator) : formatted;
 
   return (
-    <span className={`tabular-nums font-mono ${className}`}>
+    <span className={`tabular-nums ${className}`}>
       {prefix}
       {display}
       {suffix}

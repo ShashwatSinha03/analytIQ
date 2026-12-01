@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AnalytIQ — AI-Powered Data Investigation Platform",
+  title: "AnalytIQ — Autonomous Data Investigation & Analytical Workbench",
   description:
-    "Evidence-backed data investigation, automated statistical reasoning, and analytical workflows.",
+    "Deterministic DuckDB analytics, unsupervised ML anomaly and clustering studio, and evidence-verified AI investigation.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="antialiased bg-neutral-950 text-neutral-100 min-h-screen">
+      <body className="antialiased bg-[#070709] text-[#F4F4F6] font-sans min-h-screen selection:bg-indigo-500/30 selection:text-white">
         {children}
       </body>
     </html>
