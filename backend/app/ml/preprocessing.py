@@ -256,7 +256,7 @@ class MLPreprocessor:
 
         # 9. Extract original retained rows and row indices
         original_indices = work_df["_analytiq_orig_idx"].tolist()
-        original_df_retained = df.iloc[original_indices].copy()
+        original_df_retained = df if dropped_rows == 0 else df.iloc[original_indices]
 
         summary = PreprocessingSummary(
             initial_rows=initial_rows,

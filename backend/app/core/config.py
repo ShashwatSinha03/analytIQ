@@ -95,7 +95,7 @@ class Settings(BaseSettings):
         description="Maximum estimators for Isolation Forest",
     )
     ML_EVALUATION_MAX_SAMPLES: int = Field(
-        default=5_000,
+        default=1_500,
         description="Maximum sample size used for clustering evaluation metric calculation",
     )
     ML_HIGH_CARDINALITY_THRESHOLD: int = Field(

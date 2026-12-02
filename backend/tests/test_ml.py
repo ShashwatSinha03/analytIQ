@@ -524,3 +524,68 @@ def test_invalid_algorithm_parameters_rejected(
         json={"algorithm": "kmeans", "n_clusters": 1},
     )
     assert res2.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_large_dataset_clustering_evaluation_subsampling_bounded() -> None:
+    """Verify 50k-row K-Means bounds evaluation subsampling to ML_EVALUATION_MAX_SAMPLES without excessive memory."""
+    import tracemalloc
+    from app.core.config import get_settings
+    from app.ml.clustering import Clusterer
+    from app.ml.preprocessing import MLPreprocessor
+    from app.schemas.dataset import DatasetMetadata
+    from app.schemas.ml import ClusteringRequest
+    from app.schemas.profiling import ColumnProfile, DatasetProfile
+
+    settings = get_settings()
+    rng = np.random.RandomState(42)
+    n = 50_000
+    df = pd.DataFrame({
+        "f1": rng.randn(n),
+        "f2": rng.randn(n),
+        "f3": rng.randn(n),
+    })
+    cols = [
+        ColumnProfile(
+            name=col,
+            inferred_type="numeric",
+            null_count=0,
+            non_null_count=n,
+            null_percentage=0.0,
+            unique_count=n,
+            duplicate_count=0,
+        )
+        for col in ("f1", "f2", "f3")
+    ]
+    meta = DatasetMetadata(
+        dataset_id="large-test",
+        original_filename="large.csv",
+        file_format="csv",
+        row_count=n,
+        column_count=3,
+        file_size_bytes=1024,
+        column_names=["f1", "f2", "f3"],
+        upload_timestamp="2026-01-01T00:00:00Z",
+        storage_path="/tmp/large.csv",
+    )
+    prof = DatasetProfile(
+        dataset_id="large-test",
+        duplicate_rows_count=0,
+        duplicate_rows_percentage=0.0,
+        columns=cols,
+    )
+
+    prep = MLPreprocessor.preprocess(df, meta, prof, requested_features=["f1", "f2", "f3"])
+    req = ClusteringRequest(algorithm=ClusteringAlgorithm.KMEANS, n_clusters=3, features=["f1", "f2", "f3"])
+
+    tracemalloc.start()
+    tracemalloc.reset_peak()
+    res = Clusterer.execute_clustering(prep, "large-test", req, 0.0)
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert res.total_rows_analyzed == n
+    assert res.cluster_count == 3
+    assert res.evaluation is not None
+    assert res.evaluation.metrics_available is True
+    assert res.evaluation.sample_size_evaluated == settings.ML_EVALUATION_MAX_SAMPLES
+    assert peak_bytes < 60 * 1024 * 1024  # Strictly under 60MB transient spike (vs 200MB+ before)

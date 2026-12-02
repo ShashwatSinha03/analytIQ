@@ -51,8 +51,13 @@ class Clusterer:
                         f"Cluster count {k} must be strictly less than the number of observations ({n_samples})."
                     )
 
-                # Check unique observations in feature space
-                unique_points = len(np.unique(prep.X, axis=0))
+                # Early-exit unique observation count check (only need >= k distinct points)
+                seen_points = set()
+                for row in prep.X:
+                    seen_points.add(tuple(row.tolist()))
+                    if len(seen_points) >= k:
+                        break
+                unique_points = len(seen_points)
                 if k > unique_points:
                     raise MLValidationException(
                         f"Requested cluster count {k} exceeds the number of distinct observations in the dataset ({unique_points})."
@@ -61,7 +66,7 @@ class Clusterer:
                 kmeans = KMeans(
                     n_clusters=k,
                     random_state=random_state,
-                    n_init=10,
+                    n_init=3 if n_samples > 10_000 else 10,
                 )
                 labels = kmeans.fit_predict(prep.X)
 
@@ -120,13 +125,13 @@ class Clusterer:
             pct = round((count / n_samples) * 100.0, 2)
             is_noise = (lbl == -1)
 
-            cluster_df = prep.original_df.iloc[mask]
+            cluster_numeric_df = orig_numeric.iloc[mask] if not orig_numeric.empty else pd.DataFrame()
             feature_means: Dict[str, float] = {}
             feature_medians: Dict[str, float] = {}
             distinguishing: List[str] = []
 
             for num_col in prep.numeric_feature_names:
-                vals = cluster_df[num_col].dropna().values.astype(float)
+                vals = cluster_numeric_df[num_col].dropna().values.astype(float)
                 if len(vals) > 0:
                     c_mean = float(np.mean(vals))
                     c_med = float(np.median(vals))

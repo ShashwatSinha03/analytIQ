@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 interface InspectorDrawerProps {
@@ -20,6 +21,12 @@ export function InspectorDrawer({
   badge,
   children,
 }: InspectorDrawerProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -31,9 +38,9 @@ export function InspectorDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
@@ -75,6 +82,7 @@ export function InspectorDrawer({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">{children}</div>
       </aside>
-    </div>
+    </div>,
+    document.body
   );
 }

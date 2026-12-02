@@ -574,21 +574,27 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                           </td>
                           <td className="py-2.5 px-3.5">
                             <div className="flex flex-wrap gap-1">
-                              {(anom.contributing_features ?? []).slice(0, 3).map((cf, cIdx) => {
-                                const zScore = cf.robust_z_score ?? cf.z_score;
-                                const zText =
-                                  typeof zScore === "number" && Number.isFinite(zScore)
-                                    ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(1)}σ`
-                                    : cf.deviation ?? "outlier";
-                                return (
-                                  <span
-                                    key={cIdx}
-                                    className="px-1.5 py-0.5 rounded cred-well text-[#D4D4D8] text-[10px]"
-                                  >
-                                    {cf.feature}: {zText}
-                                  </span>
-                                );
-                              })}
+                              {(anom.contributing_features ?? []).length === 0 ? (
+                                <span className="px-1.5 py-0.5 rounded cred-well text-[#A1A1AA] text-[10px]">
+                                  Multivariate interaction
+                                </span>
+                              ) : (
+                                (anom.contributing_features ?? []).slice(0, 3).map((cf, cIdx) => {
+                                  const zScore = cf.robust_z_score ?? cf.z_score;
+                                  const zText =
+                                    typeof zScore === "number" && Number.isFinite(zScore)
+                                      ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(1)}σ`
+                                      : cf.deviation ?? "outlier";
+                                  return (
+                                    <span
+                                      key={cIdx}
+                                      className="px-1.5 py-0.5 rounded cred-well text-[#D4D4D8] text-[10px]"
+                                    >
+                                      {cf.feature}: {zText}
+                                    </span>
+                                  );
+                                })
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1010,34 +1016,40 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
                 Feature Deviation Z-Scores
               </div>
-              {(inspectedAnomaly.contributing_features ?? []).map((cf, i) => {
-                const zScore = cf.robust_z_score ?? cf.z_score;
-                const validZ = typeof zScore === "number" && Number.isFinite(zScore);
-                return (
-                  <div
-                    key={i}
-                    className="p-3 rounded-xl cred-well flex items-center justify-between text-xs font-mono"
-                  >
-                    <div>
-                      <div className="text-[#F4F4F6]">{cf.feature}</div>
-                      <div className="text-[10px] text-[#71717A]">
-                        Value: {String(cf.value)}
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
-                        validZ && Math.abs(zScore) >= 3
-                          ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
-                          : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                      }`}
+              {(inspectedAnomaly.contributing_features ?? []).length === 0 ? (
+                <div className="p-3 rounded-xl cred-well text-[11px] font-mono text-[#A1A1AA]">
+                  Isolated via multivariate feature interactions (no individual feature exceeded |z| ≥ 2.0σ).
+                </div>
+              ) : (
+                (inspectedAnomaly.contributing_features ?? []).map((cf, i) => {
+                  const zScore = cf.robust_z_score ?? cf.z_score;
+                  const validZ = typeof zScore === "number" && Number.isFinite(zScore);
+                  return (
+                    <div
+                      key={i}
+                      className="p-3 rounded-xl cred-well flex items-center justify-between text-xs font-mono"
                     >
-                      {validZ
-                        ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(2)}σ`
-                        : cf.deviation ?? "Flagged"}
-                    </span>
-                  </div>
-                );
-              })}
+                      <div>
+                        <div className="text-[#F4F4F6]">{cf.feature}</div>
+                        <div className="text-[10px] text-[#71717A]">
+                          Value: {String(cf.value)}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
+                          validZ && Math.abs(zScore) >= 3
+                            ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                            : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                        }`}
+                      >
+                        {validZ
+                          ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(2)}σ`
+                          : cf.deviation ?? "Flagged"}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             <div className="space-y-2">
