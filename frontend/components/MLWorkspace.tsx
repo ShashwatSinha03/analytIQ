@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { detectAnomalies, clusterDataset } from "@/lib/api";
 import {
   DatasetDetailResponse,
@@ -42,27 +42,43 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
     [profile.columns]
   );
 
+  const mlEligibleNumericColumns = useMemo(
+    () =>
+      profile.columns
+        .filter((c) => c.inferred_type === "numeric" && !c.candidate_identifier)
+        .map((c) => c.name),
+    [profile.columns]
+  );
+
+  const defaultMlFeatures = useMemo(
+    () =>
+      (mlEligibleNumericColumns.length > 0
+        ? mlEligibleNumericColumns
+        : numericColumns
+      ).slice(0, 4),
+    [mlEligibleNumericColumns, numericColumns]
+  );
+
   // Anomaly Detection State
   const [anomalyAlgo, setAnomalyAlgo] = useState<
     "isolation_forest" | "robust_zscore"
   >("isolation_forest");
-  const [anomalyFeatures, setAnomalyFeatures] = useState<string[]>(
-    numericColumns.slice(0, 4)
-  );
+  const [anomalyFeatures, setAnomalyFeatures] =
+    useState<string[]>(defaultMlFeatures);
   const [contamination, setContamination] = useState<number>(0.05);
   const [anomalyScaling, setAnomalyScaling] = useState<
     "standard" | "robust" | "minmax" | "none"
   >("robust");
   const [anomalyMissing, setAnomalyMissing] = useState<
-    "drop" | "median_impute" | "zero_impute"
+    "drop" | "median_impute" | "mean_impute"
   >("median_impute");
   const [anomalyLoading, setAnomalyLoading] = useState(false);
   const [anomalyError, setAnomalyError] = useState<string | null>(null);
   const [anomalyResult, setAnomalyResult] =
     useState<AnomalyDetectionResponse | null>(null);
-  const [anomAxisX, setAnomAxisX] = useState<string>(numericColumns[0] || "");
+  const [anomAxisX, setAnomAxisX] = useState<string>(defaultMlFeatures[0] || "");
   const [anomAxisY, setAnomAxisY] = useState<string>(
-    numericColumns[1] || numericColumns[0] || ""
+    defaultMlFeatures[1] || defaultMlFeatures[0] || ""
   );
   const [inspectedAnomaly, setInspectedAnomaly] = useState<AnomalyRecord | null>(
     null
@@ -70,9 +86,8 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
 
   // Clustering State
   const [clusterAlgo, setClusterAlgo] = useState<"kmeans" | "dbscan">("kmeans");
-  const [clusterFeatures, setClusterFeatures] = useState<string[]>(
-    numericColumns.slice(0, 4)
-  );
+  const [clusterFeatures, setClusterFeatures] =
+    useState<string[]>(defaultMlFeatures);
   const [kClusters, setKClusters] = useState<number>(3);
   const [eps, setEps] = useState<number>(0.5);
   const [minSamples, setMinSamples] = useState<number>(5);
@@ -80,7 +95,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
     "standard" | "robust" | "minmax" | "none"
   >("standard");
   const [clusterMissing, setClusterMissing] = useState<
-    "drop" | "median_impute" | "zero_impute"
+    "drop" | "median_impute" | "mean_impute"
   >("median_impute");
   const [clusterLoading, setClusterLoading] = useState(false);
   const [clusterError, setClusterError] = useState<string | null>(null);
@@ -88,13 +103,28 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
     null
   );
   const [clusterAxisX, setClusterAxisX] = useState<string>(
-    numericColumns[0] || ""
+    defaultMlFeatures[0] || ""
   );
   const [clusterAxisY, setClusterAxisY] = useState<string>(
-    numericColumns[1] || numericColumns[0] || ""
+    defaultMlFeatures[1] || defaultMlFeatures[0] || ""
   );
   const [inspectedAssignment, setInspectedAssignment] =
     useState<ClusterAssignmentRecord | null>(null);
+
+  useEffect(() => {
+    setAnomalyFeatures(defaultMlFeatures);
+    setClusterFeatures(defaultMlFeatures);
+    setAnomAxisX(defaultMlFeatures[0] || "");
+    setAnomAxisY(defaultMlFeatures[1] || defaultMlFeatures[0] || "");
+    setClusterAxisX(defaultMlFeatures[0] || "");
+    setClusterAxisY(defaultMlFeatures[1] || defaultMlFeatures[0] || "");
+    setAnomalyResult(null);
+    setClusterResult(null);
+    setAnomalyError(null);
+    setClusterError(null);
+    setInspectedAnomaly(null);
+    setInspectedAssignment(null);
+  }, [metadata.dataset_id, defaultMlFeatures]);
 
   const toggleFeature = (
     list: string[],
@@ -153,7 +183,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
       const req: ClusteringRequest = {
         algorithm: clusterAlgo,
         features: clusterFeatures.length > 0 ? clusterFeatures : null,
-        k: clusterAlgo === "kmeans" ? kClusters : undefined,
+        n_clusters: clusterAlgo === "kmeans" ? kClusters : undefined,
         eps: clusterAlgo === "dbscan" ? eps : undefined,
         min_samples: clusterAlgo === "dbscan" ? minSamples : undefined,
         scaling: clusterScaling,
@@ -303,14 +333,14 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                   value={anomalyMissing}
                   onChange={(e) =>
                     setAnomalyMissing(
-                      e.target.value as "drop" | "median_impute" | "zero_impute"
+                      e.target.value as "drop" | "median_impute" | "mean_impute"
                     )
                   }
                   className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="median_impute">Median Impute</option>
+                  <option value="mean_impute">Mean Impute</option>
                   <option value="drop">Drop Incomplete Rows</option>
-                  <option value="zero_impute">Zero Impute</option>
                 </select>
               </div>
             </div>
@@ -544,17 +574,21 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                           </td>
                           <td className="py-2.5 px-3.5">
                             <div className="flex flex-wrap gap-1">
-                              {anom.contributing_features.slice(0, 3).map((cf, cIdx) => (
-                                <span
-                                  key={cIdx}
-                                  className="px-1.5 py-0.5 rounded cred-well text-[#D4D4D8] text-[10px]"
-                                >
-                                  {cf.feature}:{" "}
-                                  {cf.z_score > 0
-                                    ? `+${cf.z_score.toFixed(1)}σ`
-                                    : `${cf.z_score.toFixed(1)}σ`}
-                                </span>
-                              ))}
+                              {(anom.contributing_features ?? []).slice(0, 3).map((cf, cIdx) => {
+                                const zScore = cf.robust_z_score ?? cf.z_score;
+                                const zText =
+                                  typeof zScore === "number" && Number.isFinite(zScore)
+                                    ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(1)}σ`
+                                    : cf.deviation ?? "outlier";
+                                return (
+                                  <span
+                                    key={cIdx}
+                                    className="px-1.5 py-0.5 rounded cred-well text-[#D4D4D8] text-[10px]"
+                                  >
+                                    {cf.feature}: {zText}
+                                  </span>
+                                );
+                              })}
                             </div>
                           </td>
                         </tr>
@@ -677,14 +711,14 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                   value={clusterMissing}
                   onChange={(e) =>
                     setClusterMissing(
-                      e.target.value as "drop" | "median_impute" | "zero_impute"
+                      e.target.value as "drop" | "median_impute" | "mean_impute"
                     )
                   }
                   className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
                 >
                   <option value="median_impute">Median Impute</option>
+                  <option value="mean_impute">Mean Impute</option>
                   <option value="drop">Drop Incomplete Rows</option>
-                  <option value="zero_impute">Zero Impute</option>
                 </select>
               </div>
             </div>
@@ -931,14 +965,16 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                         )}
 
                       <div className="pt-2 border-t border-white/[0.06] grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-                        {Object.entries(c.feature_means).map(([feat, meanVal]) => (
+                        {Object.entries(c.feature_means ?? {}).map(([feat, meanVal]) => (
                           <div
                             key={feat}
                             className="p-1.5 rounded cred-well truncate flex items-center justify-between gap-2"
                           >
                             <span className="text-[#71717A] truncate">{feat}</span>
                             <span className="text-[#F4F4F6] tabular-nums">
-                              {meanVal.toFixed(2)}
+                              {typeof meanVal === "number" && Number.isFinite(meanVal)
+                                ? meanVal.toFixed(2)
+                                : "—"}
                             </span>
                           </div>
                         ))}
@@ -974,28 +1010,34 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               <div className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
                 Feature Deviation Z-Scores
               </div>
-              {inspectedAnomaly.contributing_features.map((cf, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-xl cred-well flex items-center justify-between text-xs font-mono"
-                >
-                  <div>
-                    <div className="text-[#F4F4F6]">{cf.feature}</div>
-                    <div className="text-[10px] text-[#71717A]">
-                      Value: {String(cf.value)}
-                    </div>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
-                      Math.abs(cf.z_score) >= 3
-                        ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
-                        : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                    }`}
+              {(inspectedAnomaly.contributing_features ?? []).map((cf, i) => {
+                const zScore = cf.robust_z_score ?? cf.z_score;
+                const validZ = typeof zScore === "number" && Number.isFinite(zScore);
+                return (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl cred-well flex items-center justify-between text-xs font-mono"
                   >
-                    {cf.z_score > 0 ? `+${cf.z_score.toFixed(2)}σ` : `${cf.z_score.toFixed(2)}σ`}
-                  </span>
-                </div>
-              ))}
+                    <div>
+                      <div className="text-[#F4F4F6]">{cf.feature}</div>
+                      <div className="text-[10px] text-[#71717A]">
+                        Value: {String(cf.value)}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
+                        validZ && Math.abs(zScore) >= 3
+                          ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                          : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                      }`}
+                    >
+                      {validZ
+                        ? `${zScore > 0 ? "+" : ""}${zScore.toFixed(2)}σ`
+                        : cf.deviation ?? "Flagged"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="space-y-2">

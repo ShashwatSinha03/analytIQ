@@ -273,14 +273,19 @@ export interface GroupComparisonResult {
   warnings?: string[];
 }
 
-export interface AnalyticalStatistics {
-  correlation?: CorrelationResult | null;
-  comparison?: GroupComparisonResult | null;
+export interface StatisticalAnalysisResult {
+  analysis_type: "correlation" | "covariance" | "group_comparison" | string;
+  method?: string | null;
+  sample_size: number;
+  coefficient?: number | null;
+  p_value?: number | null;
+  interpretation: string;
 }
 
 export interface AnalyticsResponse {
   dataset_id: string;
   operation_type?: string;
+  selected_columns?: string[];
   total_matching_records: number;
   total_rows: number;
   returned_rows: number;
@@ -289,7 +294,7 @@ export interface AnalyticsResponse {
   result_columns: string[];
   result_rows?: Record<string, unknown>[];
   rows?: Record<string, unknown>[];
-  statistics?: AnalyticalStatistics | null;
+  statistics?: StatisticalAnalysisResult | null;
   time_dimension?: TimeDimension | null;
   execution_duration_ms: number;
   applied_limit: number;
@@ -302,6 +307,14 @@ export interface AnalyticsResponse {
 // Machine Learning Schemas
 // ============================================================================
 
+export interface AnomalyRequestContributingFeature {
+  feature: string;
+  value: unknown;
+  robust_z_score?: number;
+  z_score?: number;
+  deviation?: string;
+}
+
 export interface AnomalyDetectionRequest {
   algorithm?: "isolation_forest" | "robust_zscore";
   features?: string[] | null;
@@ -309,7 +322,7 @@ export interface AnomalyDetectionRequest {
   n_estimators?: number;
   z_score_threshold?: number;
   scaling?: "standard" | "robust" | "minmax" | "none";
-  missing_value_strategy?: "drop" | "median_impute" | "zero_impute";
+  missing_value_strategy?: "drop" | "median_impute" | "mean_impute";
   limit?: number;
 }
 
@@ -318,7 +331,7 @@ export interface AnomalyRecord {
   is_anomaly: boolean;
   anomaly_score: number;
   original_features: Record<string, unknown>;
-  contributing_features: { feature: string; z_score: number; value: unknown }[];
+  contributing_features: AnomalyRequestContributingFeature[];
   explanation: string;
 }
 
@@ -350,11 +363,11 @@ export interface AnomalyDetectionResponse {
 export interface ClusteringRequest {
   algorithm?: "kmeans" | "dbscan";
   features?: string[] | null;
-  k?: number;
+  n_clusters?: number;
   eps?: number;
   min_samples?: number;
   scaling?: "standard" | "robust" | "minmax" | "none";
-  missing_value_strategy?: "drop" | "median_impute" | "zero_impute";
+  missing_value_strategy?: "drop" | "median_impute" | "mean_impute";
   compute_evaluation?: boolean;
   limit?: number;
 }
@@ -484,14 +497,16 @@ export interface EvidenceRecord {
   investigation_id: string;
   step_id: string;
   operation_type: string;
-  execution_engine: string;
-  dataset_id: string;
-  sample_size: number;
+  source_dataset_id: string;
   referenced_columns: string[];
-  calculation_formula?: string | null;
-  captured_at: string;
+  applied_filters?: Record<string, unknown>[];
+  aggregations_and_groupings?: Record<string, unknown>;
   result_summary: Record<string, unknown>;
+  sample_size: number;
+  execution_timestamp: string;
+  execution_duration_ms: number;
   warnings?: string[];
+  result_provenance: string;
 }
 
 export interface FindingRecord {
@@ -501,7 +516,7 @@ export interface FindingRecord {
   category: FindingCategory;
   supporting_evidence_ids: string[];
   relevant_metrics: string[];
-  confidence_score: number;
+  confidence_score?: number | null;
   limitations: string[];
   verification_status: VerificationStatus;
   verification_notes?: string | null;

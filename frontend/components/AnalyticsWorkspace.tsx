@@ -76,6 +76,15 @@ export function AnalyticsWorkspace({
         .map((c) => c.name),
     [profile.columns]
   );
+  const metricNumericColumns = useMemo(
+    () =>
+      profile.columns
+        .filter((c) => c.inferred_type === "numeric" && !c.candidate_identifier)
+        .map((c) => c.name),
+    [profile.columns]
+  );
+  const preferredNumeric =
+    metricNumericColumns.length > 0 ? metricNumericColumns : numericColumns;
   const categoricalColumns = useMemo(
     () =>
       profile.columns
@@ -94,7 +103,7 @@ export function AnalyticsWorkspace({
   // Mode 1: Aggregation & Grouping
   const [aggFunction, setAggFunction] = useState<AggregationFunction>("average");
   const [aggColumn, setAggColumn] = useState<string>(
-    numericColumns[0] || allColumns[0] || ""
+    preferredNumeric[0] || allColumns[0] || ""
   );
   const [groupByColumn, setGroupByColumn] = useState<string>(
     categoricalColumns[0] || ""
@@ -107,23 +116,26 @@ export function AnalyticsWorkspace({
   const [timeInterval, setTimeInterval] = useState<TimeInterval>("monthly");
   const [timeAggFunc, setTimeAggFunc] = useState<AggregationFunction>("sum");
   const [timeMetricColumn, setTimeMetricColumn] = useState<string>(
-    numericColumns[0] || allColumns[0] || ""
+    preferredNumeric[0] || allColumns[0] || ""
   );
 
   // Mode 3: Correlation
-  const [corrX, setCorrX] = useState<string>(numericColumns[0] || "");
+  const [corrX, setCorrX] = useState<string>(preferredNumeric[0] || "");
   const [corrY, setCorrY] = useState<string>(
-    numericColumns[1] || numericColumns[0] || ""
+    preferredNumeric[1] || preferredNumeric[0] || ""
   );
   const [corrMethod, setCorrMethod] = useState<"pearson" | "spearman">("pearson");
 
   // Mode 4: Group Comparison
-  const [compMetric, setCompMetric] = useState<string>(numericColumns[0] || "");
+  const [compMetric, setCompMetric] = useState<string>(preferredNumeric[0] || "");
   const [compGroup, setCompGroup] = useState<string>(categoricalColumns[0] || "");
 
   // Mode 5: Ranking
+  const [rankPartitionBy, setRankPartitionBy] = useState<string>(
+    categoricalColumns[0] || allColumns[0] || ""
+  );
   const [rankOrderBy, setRankOrderBy] = useState<string>(
-    numericColumns[0] || allColumns[0] || ""
+    preferredNumeric[0] || allColumns[0] || ""
   );
   const [rankDirection, setRankDirection] = useState<"desc" | "asc">("desc");
   const [rankTopN, setRankTopN] = useState<number>(10);
@@ -274,6 +286,9 @@ export function AnalyticsWorkspace({
         };
       } else if (activeMode === "ranking") {
         req.group_ranking = {
+          partition_by: rankPartitionBy
+            ? [rankPartitionBy]
+            : [categoricalColumns[0] || rankOrderBy],
           order_by: rankOrderBy,
           direction: rankDirection,
           top_n: rankTopN,
@@ -348,22 +363,22 @@ export function AnalyticsWorkspace({
         {/* Schema-Derived Quick Presets */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
           <span className="text-[#71717A] mr-1">Presets:</span>
-          {categoricalColumns[0] && numericColumns[0] && (
+          {categoricalColumns[0] && preferredNumeric[0] && (
             <button
               type="button"
               onClick={() => {
                 setMode("aggregation");
                 setAggFunction("sum");
-                setAggColumn(numericColumns[0]);
+                setAggColumn(preferredNumeric[0]);
                 setGroupByColumn(categoricalColumns[0]);
                 handleExecute("aggregation");
               }}
               className="px-2.5 py-1 rounded-md cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn"
             >
-              Sum {numericColumns[0]} by {categoricalColumns[0]}
+              Sum {preferredNumeric[0]} by {categoricalColumns[0]}
             </button>
           )}
-          {datetimeColumns[0] && numericColumns[0] && (
+          {datetimeColumns[0] && preferredNumeric[0] && (
             <button
               type="button"
               onClick={() => {
@@ -371,27 +386,27 @@ export function AnalyticsWorkspace({
                 setTimeColumn(datetimeColumns[0]);
                 setTimeInterval("monthly");
                 setTimeAggFunc("sum");
-                setTimeMetricColumn(numericColumns[0]);
+                setTimeMetricColumn(preferredNumeric[0]);
                 handleExecute("timeseries");
               }}
               className="px-2.5 py-1 rounded-md cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn"
             >
-              Monthly {numericColumns[0]}
+              Monthly {preferredNumeric[0]}
             </button>
           )}
-          {numericColumns.length >= 2 && (
+          {preferredNumeric.length >= 2 && (
             <button
               type="button"
               onClick={() => {
                 setMode("correlation");
-                setCorrX(numericColumns[0]);
-                setCorrY(numericColumns[1]);
+                setCorrX(preferredNumeric[0]);
+                setCorrY(preferredNumeric[1]);
                 setCorrMethod("pearson");
                 handleExecute("correlation");
               }}
               className="px-2.5 py-1 rounded-md cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn"
             >
-              {numericColumns[0]} vs {numericColumns[1]}
+              {preferredNumeric[0]} vs {preferredNumeric[1]}
             </button>
           )}
         </div>
@@ -648,7 +663,31 @@ export function AnalyticsWorkspace({
         )}
 
         {mode === "ranking" && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
+                Partition By Group
+              </label>
+              <select
+                value={rankPartitionBy}
+                onChange={(e) => setRankPartitionBy(e.target.value)}
+                className="w-full text-xs font-mono cred-well rounded-lg px-3 py-2 text-[#F4F4F6] focus:outline-none"
+              >
+                {categoricalColumns.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+                {allColumns
+                  .filter((c) => !categoricalColumns.includes(c))
+                  .map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
             <div>
               <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
                 Order By Metric
@@ -691,7 +730,7 @@ export function AnalyticsWorkspace({
 
             <div>
               <label className="block text-[10px] font-mono uppercase tracking-wider text-[#71717A] mb-1.5">
-                Top N Records
+                Top N per Group
               </label>
               <input
                 type="number"
@@ -930,15 +969,26 @@ export function AnalyticsWorkspace({
           )}
 
           {/* Correlation View */}
-          {result.statistics?.correlation && (
+          {(result.statistics?.analysis_type === "correlation" ||
+            result.statistics?.analysis_type === "covariance") && (
             <div className="p-5 rounded-xl cred-card space-y-4">
               <div className="flex items-center justify-between">
                 <div className="font-display text-sm font-bold text-[#F4F4F6]">
-                  Correlation: {result.statistics.correlation.x_column} vs{" "}
-                  {result.statistics.correlation.y_column}
+                  Correlation:{" "}
+                  {String(
+                    resultRows[0]?.x_column ??
+                      result.selected_columns?.[0] ??
+                      corrX
+                  )}{" "}
+                  vs{" "}
+                  {String(
+                    resultRows[0]?.y_column ??
+                      result.selected_columns?.[1] ??
+                      corrY
+                  )}
                 </div>
                 <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded cred-well text-[#A1A1AA]">
-                  {result.statistics.correlation.method}
+                  {result.statistics.method ?? "pearson"}
                 </span>
               </div>
 
@@ -948,7 +998,9 @@ export function AnalyticsWorkspace({
                     Coefficient
                   </div>
                   <div className="text-xl font-bold text-[#F4F4F6] mt-1 tabular-nums">
-                    {result.statistics.correlation.coefficient.toFixed(4)}
+                    {typeof result.statistics.coefficient === "number"
+                      ? result.statistics.coefficient.toFixed(4)
+                      : "N/A"}
                   </div>
                 </SpotlightCard>
                 <SpotlightCard className="!p-3.5">
@@ -956,11 +1008,10 @@ export function AnalyticsWorkspace({
                     p-value
                   </div>
                   <div className="text-xl font-bold text-sky-400 mt-1 tabular-nums">
-                    {result.statistics.correlation.p_value !== null &&
-                    result.statistics.correlation.p_value !== undefined
-                      ? result.statistics.correlation.p_value < 0.0001
+                    {typeof result.statistics.p_value === "number"
+                      ? result.statistics.p_value < 0.0001
                         ? "< 0.0001"
-                        : result.statistics.correlation.p_value.toFixed(4)
+                        : result.statistics.p_value.toFixed(4)
                       : "N/A"}
                   </div>
                 </SpotlightCard>
@@ -969,7 +1020,7 @@ export function AnalyticsWorkspace({
                     Sample Size (N)
                   </div>
                   <div className="text-xl font-bold text-[#F4F4F6] mt-1 tabular-nums">
-                    {result.statistics.correlation.sample_size.toLocaleString()}
+                    {(result.statistics.sample_size ?? 0).toLocaleString()}
                   </div>
                 </SpotlightCard>
                 <SpotlightCard className="!p-3.5">
@@ -977,72 +1028,62 @@ export function AnalyticsWorkspace({
                     Association
                   </div>
                   <div className="text-sm font-semibold text-[#D4D4D8] mt-2">
-                    {result.statistics.correlation.coefficient > 0.3
-                      ? "Positive"
-                      : result.statistics.correlation.coefficient < -0.3
-                      ? "Negative"
-                      : "Weak / flat"}
+                    {typeof result.statistics.coefficient === "number"
+                      ? result.statistics.coefficient > 0.3
+                        ? "Positive"
+                        : result.statistics.coefficient < -0.3
+                        ? "Negative"
+                        : "Weak / flat"
+                      : "Undefined"}
                   </div>
                 </SpotlightCard>
               </div>
 
-              <CorrelationGauge
-                coefficient={result.statistics.correlation.coefficient}
-                method={result.statistics.correlation.method}
-              />
+              {typeof result.statistics.coefficient === "number" && (
+                <CorrelationGauge
+                  coefficient={result.statistics.coefficient}
+                  method={result.statistics.method}
+                />
+              )}
 
               <div className="p-3 rounded-lg cred-well text-[11px] text-[#A1A1AA] flex items-start gap-2">
                 <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-                <span>{result.statistics.correlation.non_causal_warning}</span>
+                <span>{result.statistics.interpretation}</span>
               </div>
             </div>
           )}
 
           {/* Group Comparison View */}
-          {result.statistics?.comparison && (
+          {result.statistics?.analysis_type === "group_comparison" && (
             <div className="p-5 rounded-xl cred-card space-y-4">
-              <div className="font-display text-sm font-bold text-[#F4F4F6]">
-                Group Comparison: {result.statistics.comparison.metric_column} across{" "}
-                {result.statistics.comparison.group_column}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="font-display text-sm font-bold text-[#F4F4F6]">
+                  Group Comparison:{" "}
+                  {result.selected_columns?.[0] ?? compMetric} across{" "}
+                  {result.selected_columns?.[1] ?? compGroup}
+                </div>
+                <span className="text-[11px] font-mono text-[#A1A1AA]">
+                  N = {(result.statistics.sample_size ?? 0).toLocaleString()}
+                </span>
               </div>
 
-              {outputLayout !== "table" && (
+              {outputLayout !== "table" && resultRows.length > 0 && (
                 <GroupIntervalPlot
-                  groups={result.statistics.comparison.groups}
-                  metricColumn={result.statistics.comparison.metric_column}
+                  groups={Object.fromEntries(
+                    resultRows.map((r) => [
+                      String(r.group_value ?? "<null>"),
+                      {
+                        count: Number(r.count ?? 0),
+                        mean: typeof r.mean === "number" ? r.mean : null,
+                        median: typeof r.median === "number" ? r.median : null,
+                        std: typeof r.std === "number" ? r.std : null,
+                        min: typeof r.min === "number" ? r.min : null,
+                        max: typeof r.max === "number" ? r.max : null,
+                      },
+                    ])
+                  )}
+                  metricColumn={result.selected_columns?.[0] ?? compMetric}
                 />
-              )}
-
-              {result.statistics.comparison.t_test && (
-                <div className="p-3.5 rounded-xl cred-well text-xs font-mono grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div>
-                    <span className="text-[#71717A] text-[10px] uppercase">
-                      Two-Sample t-stat
-                    </span>
-                    <div className="text-[#F4F4F6] font-semibold mt-0.5 tabular-nums">
-                      t = {result.statistics.comparison.t_test.t_statistic.toFixed(3)}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[#71717A] text-[10px] uppercase">
-                      p-value
-                    </span>
-                    <div className="text-sky-400 font-semibold mt-0.5 tabular-nums">
-                      {result.statistics.comparison.t_test.p_value < 0.0001
-                        ? "< 0.0001"
-                        : result.statistics.comparison.t_test.p_value.toFixed(4)}
-                    </div>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-[#71717A] text-[10px] uppercase">
-                      Compared Groups
-                    </span>
-                    <div className="text-[#D4D4D8] truncate mt-0.5">
-                      {result.statistics.comparison.t_test.group_a} vs{" "}
-                      {result.statistics.comparison.t_test.group_b}
-                    </div>
-                  </div>
-                </div>
               )}
 
               {outputLayout !== "chart" && (
@@ -1060,31 +1101,47 @@ export function AnalyticsWorkspace({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05] tabular-nums">
-                      {Object.entries(result.statistics.comparison.groups).map(
-                        ([grpName, stats]) => (
-                          <tr key={grpName} className="hover:bg-white/[0.03]">
-                            <td className="py-2 px-3 font-semibold text-[#F4F4F6]">
-                              {grpName}
-                            </td>
-                            <td className="py-2 px-3">{stats.count.toLocaleString()}</td>
-                            <td className="py-2 px-3">{stats.mean?.toFixed(2) ?? "—"}</td>
-                            <td className="py-2 px-3">{stats.median?.toFixed(2) ?? "—"}</td>
-                            <td className="py-2 px-3">{stats.std?.toFixed(2) ?? "—"}</td>
-                            <td className="py-2 px-3">{stats.min?.toFixed(2) ?? "—"}</td>
-                            <td className="py-2 px-3">{stats.max?.toFixed(2) ?? "—"}</td>
-                          </tr>
-                        )
-                      )}
+                      {resultRows.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-white/[0.03]">
+                          <td className="py-2 px-3 font-semibold text-[#F4F4F6]">
+                            {String(row.group_value ?? "<null>")}
+                          </td>
+                          <td className="py-2 px-3">
+                            {Number(row.count ?? 0).toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3">
+                            {typeof row.mean === "number" ? row.mean.toFixed(2) : "—"}
+                          </td>
+                          <td className="py-2 px-3">
+                            {typeof row.median === "number" ? row.median.toFixed(2) : "—"}
+                          </td>
+                          <td className="py-2 px-3">
+                            {typeof row.std === "number" ? row.std.toFixed(2) : "—"}
+                          </td>
+                          <td className="py-2 px-3">
+                            {typeof row.min === "number" ? row.min.toFixed(2) : "—"}
+                          </td>
+                          <td className="py-2 px-3">
+                            {typeof row.max === "number" ? row.max.toFixed(2) : "—"}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
               )}
+
+              <div className="p-3 rounded-lg cred-well text-[11px] text-[#A1A1AA] flex items-start gap-2">
+                <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                <span>{result.statistics.interpretation}</span>
+              </div>
             </div>
           )}
 
           {/* Tabular / Visualized Results (Aggregation, Time Series, Ranking) */}
-          {!result.statistics?.correlation &&
-            !result.statistics?.comparison &&
+          {result.statistics?.analysis_type !== "correlation" &&
+            result.statistics?.analysis_type !== "covariance" &&
+            result.statistics?.analysis_type !== "group_comparison" &&
             (resultRows.length === 0 ? (
               <div className="p-8 rounded-xl cred-card text-center space-y-3">
                 <div className="font-display text-sm font-semibold text-[#F4F4F6]">

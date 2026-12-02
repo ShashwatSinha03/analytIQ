@@ -132,17 +132,29 @@ describe("Frontend Analytics & Visualization Helpers", () => {
         inferAnalyticsChartKind({
           ...baseResponse,
           statistics: {
-            correlation: {
-              x_column: "a",
-              y_column: "b",
-              method: "pearson",
-              coefficient: 0.72,
-              sample_size: 50,
-              non_causal_warning: "Correlation is not causation.",
-            },
+            analysis_type: "correlation",
+            method: "pearson",
+            sample_size: 50,
+            coefficient: 0.72,
+            p_value: 0.001,
+            interpretation: "Correlation does not imply causation.",
           },
         }),
         "correlation"
+      );
+      assert.strictEqual(
+        inferAnalyticsChartKind({
+          ...baseResponse,
+          statistics: {
+            analysis_type: "group_comparison",
+            method: "descriptive_comparison",
+            sample_size: 50,
+            coefficient: null,
+            p_value: null,
+            interpretation: "Descriptive comparison across groups.",
+          },
+        }),
+        "comparison"
       );
       assert.strictEqual(
         inferAnalyticsChartKind({

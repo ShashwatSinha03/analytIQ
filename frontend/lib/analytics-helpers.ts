@@ -102,8 +102,15 @@ export type InferredChartKind =
 export function inferAnalyticsChartKind(
   result: AnalyticsResponse
 ): InferredChartKind {
-  if (result.statistics?.correlation) return "correlation";
-  if (result.statistics?.comparison) return "comparison";
+  if (
+    result.statistics?.analysis_type === "correlation" ||
+    result.statistics?.analysis_type === "covariance"
+  ) {
+    return "correlation";
+  }
+  if (result.statistics?.analysis_type === "group_comparison") {
+    return "comparison";
+  }
 
   const rows = result.result_rows ?? result.rows ?? [];
   if (rows.length === 0 || result.result_columns.length < 2) return "none";

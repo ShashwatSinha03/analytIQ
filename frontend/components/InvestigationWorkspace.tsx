@@ -64,7 +64,11 @@ export function InvestigationWorkspace({
 
   const suggestedQuestions = useMemo(() => {
     const numCol =
-      profile.columns.find((c) => c.inferred_type === "numeric")?.name ?? "value";
+      profile.columns.find(
+        (c) => c.inferred_type === "numeric" && !c.candidate_identifier
+      )?.name ??
+      profile.columns.find((c) => c.inferred_type === "numeric")?.name ??
+      "value";
     const catCol =
       profile.columns.find((c) => c.inferred_type === "categorical")?.name ??
       "category";
@@ -772,7 +776,7 @@ export function InvestigationWorkspace({
         title={`Evidence ${selectedEvidence?.evidence_id ?? ""}`}
         subtitle={
           selectedEvidence
-            ? `${selectedEvidence.execution_engine} · N = ${selectedEvidence.sample_size.toLocaleString()}`
+            ? `${selectedEvidence.result_provenance || "deterministic_engine"} · N = ${(selectedEvidence.sample_size ?? 0).toLocaleString()}`
             : undefined
         }
         badge={
@@ -787,11 +791,13 @@ export function InvestigationWorkspace({
           <div className="space-y-4 text-xs font-mono">
             <div className="p-3.5 rounded-xl cred-well space-y-1">
               <div className="text-[10px] uppercase text-[#71717A]">
-                Formula / Computation
+                Provenance &amp; Duration
               </div>
               <div className="text-[#F4F4F6]">
-                {selectedEvidence.calculation_formula ||
-                  "Deterministic statistical execution"}
+                {selectedEvidence.result_provenance || "deterministic_engine"} ·{" "}
+                {typeof selectedEvidence.execution_duration_ms === "number"
+                  ? `${selectedEvidence.execution_duration_ms.toFixed(1)} ms`
+                  : "—"}
               </div>
             </div>
 
@@ -800,7 +806,7 @@ export function InvestigationWorkspace({
                 Referenced Columns
               </div>
               <div className="text-sky-300">
-                {selectedEvidence.referenced_columns.join(", ") || "All columns"}
+                {(selectedEvidence.referenced_columns ?? []).join(", ") || "All columns"}
               </div>
             </div>
 

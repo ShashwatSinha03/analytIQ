@@ -158,9 +158,11 @@ export function InvestigationReportView({
                       >
                         {finding.verification_status}
                       </span>
-                      <span className="text-[10px] font-mono text-[#A1A1AA] tabular-nums">
-                        Conf: {(finding.confidence_score * 100).toFixed(0)}%
-                      </span>
+                      {typeof finding.confidence_score === "number" && (
+                        <span className="text-[10px] font-mono text-[#A1A1AA] tabular-nums">
+                          Conf: {(finding.confidence_score * 100).toFixed(0)}%
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#D4D4D8] leading-relaxed">
                       {finding.description}
@@ -259,10 +261,10 @@ export function InvestigationReportView({
                 <tr className="border-b border-white/[0.07] bg-[#0C0C0F] text-[#71717A] text-[10px] uppercase">
                   <th className="py-2.5 px-3.5">Evidence ID</th>
                   <th className="py-2.5 px-3.5">Operation</th>
-                  <th className="py-2.5 px-3.5">Engine</th>
+                  <th className="py-2.5 px-3.5">Provenance</th>
                   <th className="py-2.5 px-3.5">Sample Size</th>
                   <th className="py-2.5 px-3.5">Columns</th>
-                  <th className="py-2.5 px-3.5">Computation</th>
+                  <th className="py-2.5 px-3.5">Duration</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05] text-[#D4D4D8] text-[11px]">
@@ -279,16 +281,18 @@ export function InvestigationReportView({
                       {ev.operation_type}
                     </td>
                     <td className="py-2.5 px-3.5 text-[#A1A1AA]">
-                      {ev.execution_engine}
+                      {ev.result_provenance || "deterministic_engine"}
                     </td>
                     <td className="py-2.5 px-3.5 tabular-nums">
-                      {ev.sample_size.toLocaleString()}
+                      {(ev.sample_size ?? 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3.5 text-[#A1A1AA] max-w-xs truncate">
-                      {ev.referenced_columns.join(", ")}
+                      {(ev.referenced_columns ?? []).join(", ")}
                     </td>
-                    <td className="py-2.5 px-3.5 text-[#A1A1AA] max-w-sm truncate">
-                      {ev.calculation_formula || "Direct calculation"}
+                    <td className="py-2.5 px-3.5 text-[#A1A1AA] tabular-nums">
+                      {typeof ev.execution_duration_ms === "number"
+                        ? `${ev.execution_duration_ms.toFixed(1)} ms`
+                        : "—"}
                     </td>
                   </tr>
                 ))}
@@ -359,16 +363,21 @@ export function InvestigationReportView({
         title={`Evidence ${drawerEvidence?.evidence_id ?? ""}`}
         subtitle={
           drawerEvidence
-            ? `${drawerEvidence.execution_engine} · N = ${drawerEvidence.sample_size.toLocaleString()}`
+            ? `${drawerEvidence.result_provenance || "deterministic_engine"} · N = ${(drawerEvidence.sample_size ?? 0).toLocaleString()}`
             : undefined
         }
       >
         {drawerEvidence && (
           <div className="space-y-4 text-xs font-mono">
             <div className="p-3.5 rounded-xl cred-well space-y-1">
-              <div className="text-[10px] uppercase text-[#71717A]">Formula</div>
+              <div className="text-[10px] uppercase text-[#71717A]">
+                Provenance &amp; Duration
+              </div>
               <div className="text-[#F4F4F6]">
-                {drawerEvidence.calculation_formula || "Standard evaluation"}
+                {drawerEvidence.result_provenance || "deterministic_engine"} ·{" "}
+                {typeof drawerEvidence.execution_duration_ms === "number"
+                  ? `${drawerEvidence.execution_duration_ms.toFixed(1)} ms`
+                  : "—"}
               </div>
             </div>
             <div className="p-3.5 rounded-xl cred-well space-y-2">
