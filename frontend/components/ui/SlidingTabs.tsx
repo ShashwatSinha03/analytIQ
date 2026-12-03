@@ -91,8 +91,8 @@ export function SlidingTabs<T extends string = string>({
           aria-hidden="true"
           className={`absolute top-1 bottom-1 rounded-md pointer-events-none transition-[transform,width] duration-300 ease-spring-snappy ${
             activeOption?.accent
-              ? "bg-neutral-100 shadow-[0_2px_12px_rgba(255,255,255,0.18)]"
-              : "bg-[#22222A] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.09)]"
+              ? "bg-gradient-to-b from-white to-[#d4d4dc] border border-white/60 shadow-[inset_0_1px_0_#ffffff,0_3px_10px_rgba(255,255,255,0.22),0_2px_4px_rgba(0,0,0,0.65)]"
+              : "bg-gradient-to-b from-[#2b2b36] to-[#1d1d24] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),inset_0_-1px_0_rgba(0,0,0,0.5),0_2px_6px_rgba(0,0,0,0.75)]"
           }`}
           style={{
             width: `${indicator.width}px`,
