@@ -13,6 +13,7 @@ import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { SlidingTabs, TabOption } from "@/components/ui/SlidingTabs";
 import { OverviewSkeleton } from "@/components/ui/Skeleton";
 import { CommandPalette, CommandTab } from "@/components/ui/CommandPalette";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import {
   Database,
   UploadCloud,
@@ -170,12 +171,23 @@ export default function Home() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
         {/* Glass Top Header Bar */}
         <header className="h-16 px-4 sm:px-6 border-b border-white/[0.07] bg-[#0C0C0F]/90 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="lg:hidden shrink-0">
+              <BrandLogo
+                showWordmark={!selectedDatasetDetail}
+                onClick={() => {
+                  setSelectedDatasetId(null);
+                  setSelectedDatasetDetail(null);
+                  setActiveTab("overview");
+                }}
+              />
+            </div>
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open dataset sidebar"
-              className="lg:hidden p-2 rounded-lg cred-well text-[#A1A1AA] hover:text-white"
+              className="lg:hidden p-2 rounded-lg cred-well text-[#A1A1AA] hover:text-white shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -205,10 +217,10 @@ export default function Home() {
               </div>
             ) : (
               <div className="flex items-center gap-2.5">
-                <span className="font-display font-bold text-sm text-[#F4F4F6]">
+                <span className="hidden sm:inline font-display font-bold text-sm text-[#F4F4F6]">
                   Workbench
                 </span>
-                <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                <span className="hidden md:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
                   Math, not vibes
                 </span>
               </div>

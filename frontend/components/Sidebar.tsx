@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DatasetMetadata } from "@/types/api";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import {
   Database,
   Plus,
@@ -50,26 +51,13 @@ export function Sidebar({
     <aside className="w-72 shrink-0 border-r border-white/[0.07] bg-[#0C0C0F] flex flex-col h-full select-none">
       {/* Brand Header */}
       <div className="h-16 px-4 border-b border-white/[0.07] flex items-center justify-between gap-2">
-        <button
-          type="button"
+        <BrandLogo
+          subtitle="Data Workbench"
           onClick={() => {
             onGoHome?.();
             onCloseMobile?.();
           }}
-          className="flex items-center gap-2.5 text-left group rounded-md focus-visible:ring-0"
-        >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-b from-white to-neutral-300 text-neutral-950 flex items-center justify-center font-display font-extrabold text-sm shadow-[inset_0_1px_0_#ffffff,0_4px_12px_rgba(255,255,255,0.12)]">
-            Q
-          </div>
-          <div>
-            <span className="font-display font-bold text-sm tracking-tight text-[#F4F4F6] group-hover:text-white transition-colors">
-              AnalytIQ
-            </span>
-            <span className="block text-[10px] text-[#71717A] font-mono uppercase tracking-wider">
-              Data Workbench
-            </span>
-          </div>
-        </button>
+        />
 
         <div className="flex items-center gap-1.5">
           <button

@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export default function GlobalError({
   error,
@@ -15,7 +16,10 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#070709] text-[#F4F4F6] flex items-center justify-center p-6">
+    <div className="relative min-h-screen bg-[#070709] text-[#F4F4F6] flex items-center justify-center p-6">
+      <div className="absolute top-4 left-4">
+        <BrandLogo subtitle="Data Workbench" />
+      </div>
       <div className="max-w-md w-full rounded-2xl cred-card p-6 space-y-4">
         <div className="flex items-center gap-2.5 text-rose-400">
           <AlertTriangle className="w-5 h-5 shrink-0" />
