@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AnalytIQ — Autonomous Data Investigation & Analytical Workbench",
+  title: "AnalytIQ — Receipts for Every Number",
   description:
-    "Deterministic DuckDB analytics, unsupervised ML anomaly and clustering studio, and evidence-verified AI investigation.",
+    "Fast SQL, outlier hunting, and AI checks that actually show their math.",
 };
 
 export default function RootLayout({

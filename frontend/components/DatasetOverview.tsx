@@ -221,7 +221,7 @@ export function DatasetOverview({
       {/* Quick Action Command Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl cred-surface">
         <div className="text-xs text-[#A1A1AA] font-mono">
-          Ready for inspection, DuckDB SQL, ML anomaly detection, or AI DAG investigation.
+          Profiled and indexed. Pick your next move.
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onNavigateToExplorer && (
@@ -230,7 +230,7 @@ export function DatasetOverview({
               onClick={onNavigateToExplorer}
               className="px-3 py-1.5 text-xs font-medium rounded-lg cred-well hover:border-white/20 text-[#D4D4D8] hover:text-white transition-colors tactile-btn"
             >
-              Inspect Raw Rows
+              Browse Rows
             </button>
           )}
           {onNavigateToAnalytics && (
@@ -239,7 +239,7 @@ export function DatasetOverview({
               onClick={() => onNavigateToAnalytics()}
               className="px-3 py-1.5 text-xs font-medium rounded-lg cred-well hover:border-white/20 text-[#D4D4D8] hover:text-white transition-colors tactile-btn"
             >
-              Query Workbench
+              Run Queries
             </button>
           )}
           {onNavigateToInvestigation && (
@@ -248,7 +248,7 @@ export function DatasetOverview({
               onClick={onNavigateToInvestigation}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn"
             >
-              <span>Ask Investigation Question</span>
+              <span>Ask AI</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -262,11 +262,11 @@ export function DatasetOverview({
             <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F4F6]">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
               <span className="font-display">
-                Data Quality Diagnostics ({profile.warnings.length})
+                Data Quirks ({profile.warnings.length})
               </span>
             </div>
             <span className="text-[10px] font-mono text-[#71717A]">
-              Click a column badge to open inspector
+              Click a column pill to inspect
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
@@ -311,10 +311,10 @@ export function DatasetOverview({
         <div className="p-4 border-b border-white/[0.07] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-sm font-bold text-[#F4F4F6]">
-              Schema &amp; Inline Distribution Profiles
+              Columns &amp; Shapes
             </h3>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
-              Click any column row to open the quartile &amp; top-value Inspector Drawer.
+              Click any row for quartiles and top values.
             </p>
           </div>
 
@@ -359,9 +359,9 @@ export function DatasetOverview({
               <tr className="border-b border-white/[0.07] bg-[#0C0C0F] text-[#71717A] font-mono text-[10px] uppercase tracking-wider">
                 <th className="py-2.5 px-4 font-medium">Column</th>
                 <th className="py-2.5 px-4 font-medium">Type</th>
-                <th className="py-2.5 px-4 font-medium">Missingness</th>
-                <th className="py-2.5 px-4 font-medium">Cardinality</th>
-                <th className="py-2.5 px-4 font-medium">Inline Distribution</th>
+                <th className="py-2.5 px-4 font-medium">Nulls</th>
+                <th className="py-2.5 px-4 font-medium">Unique</th>
+                <th className="py-2.5 px-4 font-medium">Spread</th>
                 <th className="py-2.5 px-4 font-medium text-right">Inspect</th>
               </tr>
             </thead>

@@ -20,12 +20,12 @@ export default function GlobalError({
         <div className="flex items-center gap-2.5 text-rose-400">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <h2 className="font-display text-base font-bold">
-            Workbench Runtime Exception
+            Well, something tripped.
           </h2>
         </div>
 
         <p className="text-xs text-[#A1A1AA] leading-relaxed">
-          An unexpected rendering exception occurred while processing the dataset payload. No dataset records were altered.
+          The UI hit a snag rendering that data. Your uploaded files are untouched.
         </p>
 
         {error?.message && (
@@ -40,7 +40,7 @@ export default function GlobalError({
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 text-[#070709] tactile-btn"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Recover Workspace</span>
+          <span>Reset View</span>
         </button>
       </div>
     </div>

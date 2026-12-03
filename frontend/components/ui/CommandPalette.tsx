@@ -69,7 +69,7 @@ export function CommandPalette({
     list.push({
       id: "action-upload",
       group: "Quick Actions",
-      label: "Ingest New CSV or XLSX Dataset",
+      label: "Upload CSV or XLSX",
       hint: "Upload",
       icon: <UploadCloud className="w-4 h-4 text-emerald-400" />,
       onSelect: () => {
@@ -80,11 +80,11 @@ export function CommandPalette({
 
     if (activeDatasetId) {
       const tabActions: { id: CommandTab; label: string; icon: React.ReactNode }[] = [
-        { id: "overview", label: "Jump to Dataset Overview", icon: <LayoutGrid className="w-4 h-4 text-neutral-300" /> },
-        { id: "explorer", label: "Jump to Raw Data Explorer", icon: <Table2 className="w-4 h-4 text-sky-400" /> },
-        { id: "analytics", label: "Jump to Deterministic Analytics", icon: <BarChart3 className="w-4 h-4 text-blue-400" /> },
-        { id: "ml", label: "Jump to ML Studio (Anomalies & Clusters)", icon: <Cpu className="w-4 h-4 text-purple-400" /> },
-        { id: "investigation", label: "Jump to AI Root-Cause Investigation", icon: <BrainCircuit className="w-4 h-4 text-indigo-400" /> },
+        { id: "overview", label: "Open Overview", icon: <LayoutGrid className="w-4 h-4 text-neutral-300" /> },
+        { id: "explorer", label: "Open Raw Data", icon: <Table2 className="w-4 h-4 text-sky-400" /> },
+        { id: "analytics", label: "Open Analytics", icon: <BarChart3 className="w-4 h-4 text-blue-400" /> },
+        { id: "ml", label: "Open ML Studio", icon: <Cpu className="w-4 h-4 text-purple-400" /> },
+        { id: "investigation", label: "Open Investigate", icon: <BrainCircuit className="w-4 h-4 text-indigo-400" /> },
       ];
       for (const tab of tabActions) {
         list.push({
@@ -215,7 +215,7 @@ export function CommandPalette({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to dataset, workspace tab, column, or upload..."
+            placeholder="Jump to a file, tab, or column..."
             className="flex-1 bg-transparent text-sm text-[#F4F4F6] placeholder-[#71717A] focus:outline-none focus:shadow-none"
           />
           <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[#A1A1AA]">
@@ -226,7 +226,7 @@ export function CommandPalette({
         <div className="max-h-80 overflow-y-auto py-2">
           {filtered.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-[#A1A1AA]">
-              No matching commands or schema entries for &ldquo;{query}&rdquo;.
+              Nothing matches &ldquo;{query}&rdquo;. Try another keyword.
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -269,8 +269,8 @@ export function CommandPalette({
         </div>
 
         <div className="px-4 py-2 border-t border-white/[0.06] bg-[#0C0C0F] flex items-center justify-between text-[10px] font-mono text-[#71717A]">
-          <span>Navigate with ↑↓ · Execute with Enter</span>
-          <span>AnalytIQ Command Bar</span>
+          <span>↑↓ move · Enter select</span>
+          <span>Quick Jump</span>
         </div>
       </div>
     </div>

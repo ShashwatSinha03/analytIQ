@@ -77,12 +77,12 @@ export function InvestigationWorkspace({
     )?.name;
 
     const suggestions = [
-      `Which ${catCol} segments drive the highest and lowest ${numCol}, and are there anomalous outliers?`,
-      `What variables correlate most strongly with ${numCol} across this dataset?`,
+      `Which ${catCol} leads on ${numCol}, and which rows look weird?`,
+      `What correlates most with ${numCol} here?`,
     ];
     if (dateCol) {
       suggestions.push(
-        `How did ${numCol} trend over ${dateCol}, and which segments changed most?`
+        `How did ${numCol} trend over ${dateCol}, and what shifted fastest?`
       );
     }
     return suggestions;
@@ -211,13 +211,13 @@ export function InvestigationWorkspace({
 
   const subTabs: TabOption<InvestigationViewMode>[] = useMemo(() => {
     const base: TabOption<InvestigationViewMode>[] = [
-      { id: "setup", label: "Question & DAG Plan" },
-      { id: "execution", label: "Telemetry & Evidence" },
+      { id: "setup", label: "Ask & Plan" },
+      { id: "execution", label: "Step Log & Proof" },
     ];
     if (investigation?.report) {
       base.push({
         id: "report",
-        label: "Executive Report",
+        label: "Brief",
         icon: <FileText className="w-3.5 h-3.5" />,
         accent: true,
       });
@@ -235,10 +235,10 @@ export function InvestigationWorkspace({
           </div>
           <div>
             <h2 className="font-display text-sm font-bold text-[#F4F4F6]">
-              Autonomous Investigation Studio
+              AI Investigator
             </h2>
             <p className="text-[11px] font-mono text-[#71717A]">
-              Compiled analytical DAGs · Bound evidence verification
+              Turns plain English into checked SQL steps
             </p>
           </div>
         </div>
@@ -269,7 +269,7 @@ export function InvestigationWorkspace({
             <div className="p-5 rounded-xl cred-card space-y-3.5">
               <div className="flex items-center justify-between">
                 <label className="font-display text-xs font-bold text-[#F4F4F6]">
-                  Root-Cause / Analytical Question
+                  What do you want to know?
                 </label>
                 <span className="text-[10px] font-mono text-[#71717A]">
                   Max 500 chars
@@ -279,7 +279,7 @@ export function InvestigationWorkspace({
               <textarea
                 rows={3}
                 maxLength={500}
-                placeholder="e.g. Which customer segments drive variance in revenue and what metrics correlate strongly?"
+                placeholder="e.g. Which segment brings in the most revenue, and what moves with it?"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 className="w-full text-xs p-3.5 rounded-xl cred-well text-[#F4F4F6] placeholder-[#71717A] focus:outline-none leading-relaxed font-sans"
@@ -302,7 +302,7 @@ export function InvestigationWorkspace({
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
                 <span className="text-[11px] font-mono text-[#71717A]">
-                  Executes deterministic DuckDB &amp; SciPy verification steps.
+                  Builds a step plan and checks every number in DuckDB &amp; SciPy.
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -311,7 +311,7 @@ export function InvestigationWorkspace({
                     disabled={planningLoading || executing || !question.trim()}
                     className="px-3.5 py-2 text-xs font-medium rounded-lg cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn disabled:opacity-45"
                   >
-                    {planningLoading ? "Compiling DAG..." : "Preview Plan"}
+                    {planningLoading ? "Planning..." : "Preview Plan"}
                   </button>
                   <button
                     type="button"
@@ -322,12 +322,12 @@ export function InvestigationWorkspace({
                     {executing ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Investigating...</span>
+                        <span>Digging...</span>
                       </>
                     ) : (
                       <>
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Run Investigation</span>
+                        <span>Investigate</span>
                       </>
                     )}
                   </button>
@@ -361,7 +361,7 @@ export function InvestigationWorkspace({
                 <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
                   <div>
                     <h3 className="font-display text-sm font-bold text-[#F4F4F6]">
-                      Compiled Execution DAG
+                      Query Plan
                     </h3>
                     <div className="text-[11px] text-[#A1A1AA] mt-0.5 font-mono">
                       Intent:{" "}
@@ -377,7 +377,7 @@ export function InvestigationWorkspace({
                     disabled={executing}
                     className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 text-[#070709] tactile-btn"
                   >
-                    Execute DAG
+                    Run Plan
                   </button>
                 </div>
 
@@ -385,7 +385,7 @@ export function InvestigationWorkspace({
                   <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-xs text-amber-200 space-y-2">
                     <div className="font-semibold flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 text-amber-400" />
-                      <span>Disambiguation Recommended</span>
+                      <span>Quick Clarification</span>
                     </div>
                     <p className="text-[11px] text-amber-200/90">
                       {plan.clarification.question}
@@ -413,7 +413,7 @@ export function InvestigationWorkspace({
                   (plan.mapped_dimensions && plan.mapped_dimensions.length > 0)) && (
                   <div className="space-y-2 text-xs">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
-                      Semantic Column Traceability
+                      Matched Columns
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {plan.mapped_metrics?.map((m, idx) => (
@@ -452,7 +452,7 @@ export function InvestigationWorkspace({
                 <div className="space-y-2">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
                     <GitBranch className="w-3 h-3" />
-                    DAG Execution Pipeline ({plan.steps.length} nodes)
+                    Step Pipeline ({plan.steps.length})
                   </span>
                   <div className="relative pl-5 space-y-2.5 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-white/10">
                     {plan.steps.map((st) => (
@@ -501,7 +501,7 @@ export function InvestigationWorkspace({
 
             {history.length === 0 ? (
               <div className="p-6 rounded-xl cred-surface text-center text-xs text-[#71717A]">
-                No archived investigations for this dataset yet.
+                No runs yet. Ask something above.
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
@@ -564,7 +564,7 @@ export function InvestigationWorkspace({
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 text-[#070709] shadow-[inset_0_1px_0_#ffffff] tactile-btn shrink-0"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>Open Executive Report</span>
+                  <span>Open Brief</span>
                 </button>
               )}
             </div>
@@ -618,10 +618,10 @@ export function InvestigationWorkspace({
             <div className="rounded-xl cred-surface overflow-hidden">
               <div className="p-4 border-b border-white/[0.07] flex items-center justify-between">
                 <span className="font-display text-xs font-bold text-[#F4F4F6]">
-                  Live DAG Step Telemetry
+                  Step Log
                 </span>
                 <span className="text-[10px] font-mono text-[#71717A]">
-                  Click evidence IDs to inspect
+                  Click an ID for raw proof
                 </span>
               </div>
               <div className="p-4 pl-8 relative space-y-3 max-h-[540px] overflow-y-auto before:content-[''] before:absolute before:left-[22px] before:top-6 before:bottom-6 before:w-px before:bg-white/10">
@@ -709,13 +709,13 @@ export function InvestigationWorkspace({
                   Verified Findings ({investigation.findings.length})
                 </span>
                 <span className="text-[10px] font-mono text-[#71717A]">
-                  Provenance-checked
+                  Backed by math
                 </span>
               </div>
               <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto">
                 {investigation.findings.length === 0 ? (
                   <div className="text-xs text-[#71717A] py-10 text-center">
-                    No findings generated for this investigation.
+                    Nothing conclusive turned up this run.
                   </div>
                 ) : (
                   investigation.findings.map((fnd) => (

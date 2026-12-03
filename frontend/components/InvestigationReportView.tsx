@@ -54,7 +54,7 @@ export function InvestigationReportView({
             className="flex items-center gap-1.5 text-xs font-mono text-[#A1A1AA] hover:text-[#F4F4F6] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to DAG Telemetry</span>
+            <span>Back to Step Log</span>
           </button>
         ) : (
           <div />
@@ -66,7 +66,7 @@ export function InvestigationReportView({
           className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg cred-well hover:border-white/20 text-[#D4D4D8] hover:text-white transition-colors tactile-btn"
         >
           <Printer className="w-3.5 h-3.5" />
-          <span>Export / Print Report</span>
+          <span>Print / Save PDF</span>
         </button>
       </div>
 
@@ -75,7 +75,7 @@ export function InvestigationReportView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2">
             <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[#D4D4D8]">
-              Executive Investigation Brief
+              Investigation Brief
             </span>
             <span className="text-[11px] text-[#71717A] font-mono">
               ID: {report.report_id.slice(0, 8)}
@@ -125,7 +125,7 @@ export function InvestigationReportView({
             Verified Findings ({report.key_findings.length})
           </h2>
           <span className="text-[11px] font-mono text-[#71717A]">
-            Bound to deterministic statistical computations
+            Every claim pinned to math
           </span>
         </div>
 
@@ -309,7 +309,7 @@ export function InvestigationReportView({
             <div className="p-4 rounded-xl cred-surface print-reset space-y-2">
               <h3 className="font-display text-xs font-bold text-[#F4F4F6] flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-400" />
-                <span>Limitations &amp; Analytical Assumptions</span>
+                <span>Caveats &amp; Limits</span>
               </h3>
               <ul className="list-disc list-inside text-xs text-[#A1A1AA] space-y-1">
                 {report.limitations_and_assumptions.map((item, idx) => (
@@ -326,7 +326,7 @@ export function InvestigationReportView({
             <div className="p-4 rounded-xl cred-surface print-reset space-y-2">
               <h3 className="font-display text-xs font-bold text-[#F4F4F6] flex items-center gap-1.5">
                 <Info className="w-4 h-4 text-sky-400" />
-                <span>Open &amp; Unanswered Questions</span>
+                <span>Open Questions</span>
               </h3>
               <ul className="list-disc list-inside text-xs text-[#A1A1AA] space-y-1">
                 {report.unanswered_questions.map((item, idx) => (
@@ -343,7 +343,7 @@ export function InvestigationReportView({
       {report.methodology && report.methodology.length > 0 && (
         <section className="p-4 rounded-xl cred-surface print-reset space-y-2">
           <h3 className="text-[10px] font-mono font-semibold uppercase tracking-[0.08em] text-[#71717A]">
-            Investigation Methodology
+            How We Checked
           </h3>
           <div className="space-y-1 text-xs text-[#D4D4D8] font-mono">
             {report.methodology.map((m, idx) => (

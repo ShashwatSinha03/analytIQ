@@ -103,7 +103,7 @@ export function DataExplorer({ datasetId, datasetName }: DataExplorerProps) {
           {loading && (
             <div className="flex items-center gap-1.5 text-[11px] font-mono text-sky-400">
               <RefreshCw className="w-3 h-3 animate-spin" />
-              <span>Syncing page...</span>
+              <span>Loading...</span>
             </div>
           )}
         </div>
@@ -116,12 +116,12 @@ export function DataExplorer({ datasetId, datasetName }: DataExplorerProps) {
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono rounded-lg cred-well text-[#D4D4D8] hover:text-white hover:border-white/20 transition-colors tactile-btn"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export Page CSV</span>
+              <span>Export CSV</span>
             </button>
           )}
 
           <div className="flex items-center gap-1.5 text-xs text-[#A1A1AA]">
-            <span className="text-[11px] font-mono">Page size:</span>
+            <span className="text-[11px] font-mono">Rows:</span>
             <select
               value={limit}
               onChange={(e) => handleLimitChange(Number(e.target.value))}
@@ -250,7 +250,7 @@ export function DataExplorer({ datasetId, datasetName }: DataExplorerProps) {
                       }
                       className="py-12 text-center text-[#A1A1AA] font-sans"
                     >
-                      No records found in this dataset.
+                      Zero rows here. Looks empty.
                     </td>
                   </tr>
                 ) : null}
@@ -265,7 +265,7 @@ export function DataExplorer({ datasetId, datasetName }: DataExplorerProps) {
         isOpen={Boolean(selectedRow)}
         onClose={() => setSelectedRow(null)}
         title={`Row #${selectedRow?.index ?? ""}`}
-        subtitle={`${data?.columns.length ?? 0} fields inspected`}
+        subtitle={`${data?.columns.length ?? 0} columns`}
       >
         {selectedRow && (
           <div className="space-y-2.5">

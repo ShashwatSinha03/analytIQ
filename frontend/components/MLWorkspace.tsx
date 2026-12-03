@@ -255,7 +255,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
           ariaLabel="Machine Learning mode"
         />
         <span className="text-[11px] font-mono text-[#71717A]">
-          Scikit-learn pipeline · Click plotted points or rows for diagnostics
+          Powered by scikit-learn · Click any dot or row to inspect
         </span>
       </div>
 
@@ -385,7 +385,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <span className="text-[11px] font-mono text-[#71717A]">
-                Computes ranked outlier drivers and feature-level z-score attribution.
+                Scores weird rows and flags which columns went rogue.
               </span>
               <button
                 type="button"
@@ -395,7 +395,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>
-                  {anomalyLoading ? "Scanning Anomalies..." : "Detect Anomalies"}
+                  {anomalyLoading ? "Hunting..." : "Find Outliers"}
                 </span>
               </button>
             </div>
@@ -471,7 +471,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                 <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-amber-300 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <AlertTriangle className="w-4 h-4" />
-                    <span>Machine Learning Notice</span>
+                    <span>Heads Up</span>
                   </div>
                   <ul className="list-disc list-inside text-[11px] space-y-0.5">
                     {anomalyResult.warnings.map((w, idx) => (
@@ -521,8 +521,8 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                       points={anomalyScatterPoints}
                       xLabel={anomAxisX}
                       yLabel={anomAxisY}
-                      title="Flagged Anomalies Feature Space"
-                      subtitle="Click any rose point to inspect driver z-scores"
+                      title="Outlier Map"
+                      subtitle="Click a red dot to see what broke"
                       onSelectPoint={(pt) => {
                         const rowNum = Number(pt.id.replace("anom-", ""));
                         const rec = anomalyResult.anomalies.find(
@@ -538,10 +538,10 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               <div className="rounded-xl cred-surface overflow-hidden">
                 <div className="p-3.5 border-b border-white/[0.07] text-xs font-semibold text-[#F4F4F6] flex items-center justify-between">
                   <span className="font-display">
-                    Identified Outlier Records (Top {anomalyResult.anomalies.length})
+                    Top {anomalyResult.anomalies.length} Outliers
                   </span>
                   <span className="text-[10px] font-mono text-[#71717A]">
-                    Click row for full feature breakdown
+                    Click a row for full breakdown
                   </span>
                 </div>
                 <div className="overflow-x-auto max-h-96">
@@ -762,7 +762,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <span className="text-[11px] font-mono text-[#71717A]">
-                Computes Silhouette &amp; Davies-Bouldin separation metrics.
+                Finds natural groups and scores how cleanly they split.
               </span>
               <button
                 type="button"
@@ -771,7 +771,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-white to-neutral-200 hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff] transition-all tactile-btn disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{clusterLoading ? "Clustering..." : "Run Clustering"}</span>
+                <span>{clusterLoading ? "Grouping..." : "Run Clustering"}</span>
               </button>
             </div>
           </div>
@@ -870,7 +870,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                   <div className="p-3.5 rounded-xl cred-well text-[#A1A1AA] text-xs flex items-center gap-2">
                     <Info className="w-4 h-4 text-sky-400 shrink-0" />
                     <span>
-                      Clustering evaluation metrics were not computable (fewer than 2 valid clusters or single-cluster solution).
+                      Need at least 2 valid clusters to score separation.
                     </span>
                   </div>
                 )}
@@ -915,8 +915,8 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                       points={clusterScatterPoints}
                       xLabel={clusterAxisX}
                       yLabel={clusterAxisY}
-                      title="Sample Cluster Partitions (2D Projection)"
-                      subtitle={`Showing ${clusterResult.sample_assignments.length} sampled observations · Click point to inspect`}
+                      title="Cluster Map (2D)"
+                      subtitle={`${clusterResult.sample_assignments.length} sampled dots · Click one to inspect`}
                       onSelectPoint={(pt) => {
                         const rowNum = Number(pt.id.replace("clust-", ""));
                         const rec = clusterResult.sample_assignments.find(
@@ -931,7 +931,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               {/* Cluster Profiles */}
               <div className="space-y-3">
                 <div className="font-display text-xs font-bold text-[#F4F4F6]">
-                  Cluster Characteristics &amp; Centroid Profiles
+                  Cluster Breakdown
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {clusterResult.clusters.map((c) => (
@@ -942,7 +942,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-display font-bold text-[#F4F4F6]">
                           {c.is_noise
-                            ? "Noise / Outlier Partition"
+                            ? "Noise (Unclustered)"
                             : `Cluster ${c.cluster_id}`}
                         </span>
                         <span className="font-mono text-[#A1A1AA] tabular-nums">
@@ -1018,7 +1018,7 @@ export function MLWorkspace({ dataset }: MLWorkspaceProps) {
               </div>
               {(inspectedAnomaly.contributing_features ?? []).length === 0 ? (
                 <div className="p-3 rounded-xl cred-well text-[11px] font-mono text-[#A1A1AA]">
-                  Isolated via multivariate feature interactions (no individual feature exceeded |z| ≥ 2.0σ).
+                  Flagged by tree splits across columns—no single feature spiked past |z| ≥ 2.0σ.
                 </div>
               ) : (
                 (inspectedAnomaly.contributing_features ?? []).map((cf, i) => {

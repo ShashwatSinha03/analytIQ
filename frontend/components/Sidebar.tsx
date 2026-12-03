@@ -66,7 +66,7 @@ export function Sidebar({
               AnalytIQ
             </span>
             <span className="block text-[10px] text-[#71717A] font-mono uppercase tracking-wider">
-              Investigation OS
+              Data Workbench
             </span>
           </div>
         </button>
@@ -106,7 +106,7 @@ export function Sidebar({
           className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-gradient-to-b from-[#FFFFFF] to-[#E4E4E7] hover:from-white hover:to-white text-[#070709] shadow-[inset_0_1px_0_#ffffff,0_8px_20px_-8px_rgba(255,255,255,0.35)] transition-all tactile-btn"
         >
           <Plus className="w-4 h-4" />
-          <span>Ingest Dataset</span>
+          <span>Add Dataset</span>
         </button>
       </div>
 
@@ -122,9 +122,9 @@ export function Sidebar({
         {datasets.length === 0 ? (
           <div className="p-5 text-center text-xs text-[#A1A1AA] space-y-2 cred-well rounded-xl m-1">
             <Database className="w-6 h-6 mx-auto text-[#71717A]" />
-            <p className="font-medium text-[#D4D4D8]">No datasets ingested</p>
+            <p className="font-medium text-[#D4D4D8]">Nothing here yet</p>
             <p className="text-[11px] text-[#71717A]">
-              Drop a CSV or XLSX file to build an analytical profile.
+              Drop a CSV or XLSX to start poking around.
             </p>
           </div>
         ) : (
@@ -234,10 +234,10 @@ export function Sidebar({
 
       {/* Footer System Telemetry */}
       <div className="px-4 py-3 border-t border-white/[0.06] text-[10px] font-mono text-[#71717A] flex items-center justify-between">
-        <span>DUCKDB + SCIPY CORE</span>
+        <span>DUCKDB + SCIPY</span>
         <span className="text-emerald-400 flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse motion-reduce:animate-none" />
-          READY
+          ONLINE
         </span>
       </div>
     </aside>

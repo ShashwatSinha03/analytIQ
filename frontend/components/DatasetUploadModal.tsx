@@ -35,7 +35,7 @@ export function DatasetUploadModal({
   const validateAndSelectFile = (selected: File) => {
     const ext = selected.name.split(".").pop()?.toLowerCase();
     if (ext !== "csv" && ext !== "xlsx") {
-      setError("Invalid file format. Please upload a .csv or .xlsx file.");
+      setError("Only .csv or .xlsx files work here.");
       setFile(null);
       return;
     }
@@ -98,7 +98,7 @@ export function DatasetUploadModal({
       if (err instanceof ApiClientError) {
         setError(err.message);
       } else {
-        setError("An unexpected error occurred during upload.");
+        setError("Upload tripped up. Give it another shot.");
       }
     }
   };
@@ -114,10 +114,10 @@ export function DatasetUploadModal({
         <div className="flex items-start justify-between border-b border-white/[0.07] pb-3.5">
           <div>
             <h2 className="font-display text-base font-bold text-[#F4F4F6]">
-              Ingest Structured Dataset
+              Add a Dataset
             </h2>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
-              CSV or XLSX tabular archive · Up to 50 MB
+              CSV or XLSX · Max 50 MB
             </p>
           </div>
           <button
@@ -187,7 +187,7 @@ export function DatasetUploadModal({
                 {file.name}
               </p>
               <p className="text-xs font-mono text-[#A1A1AA] tabular-nums">
-                {(file.size / (1024 * 1024)).toFixed(2)} MB · Ready to profile
+                {(file.size / (1024 * 1024)).toFixed(2)} MB · Ready to crunch
               </p>
             </div>
           ) : (
@@ -196,10 +196,10 @@ export function DatasetUploadModal({
                 <Upload className="w-5 h-5" />
               </div>
               <p className="text-sm font-medium text-[#F4F4F6]">
-                {isDragging ? "Drop file to attach" : "Drop file or click to browse"}
+                {isDragging ? "Let go right there" : "Drop a file or click to browse"}
               </p>
               <p className="text-[11px] font-mono text-[#71717A]">
-                Supports .CSV and .XLSX · Automatic schema &amp; null profiling
+                .CSV or .XLSX · Auto-profiled on arrival
               </p>
             </div>
           )}
@@ -238,7 +238,7 @@ export function DatasetUploadModal({
             {isUploading ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Ingesting &amp; Profiling...</span>
+                <span>Crunching...</span>
               </>
             ) : (
               <span>Upload &amp; Profile</span>

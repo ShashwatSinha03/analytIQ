@@ -36,7 +36,7 @@ export function SystemStatus() {
         {loading && !data && (
           <div className="flex items-center gap-2 text-sm text-neutral-400 py-2">
             <div className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-            <span>Establishing connection to backend API...</span>
+            <span>Pinging backend...</span>
           </div>
         )}
 
@@ -44,10 +44,10 @@ export function SystemStatus() {
           <div className="flex items-start gap-3 rounded-lg border border-red-950/60 bg-red-950/20 p-4 text-sm text-red-300">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium text-red-200">Connection Failed</p>
+              <p className="font-medium text-red-200">Backend unreachable</p>
               <p className="text-xs text-red-400/90 mt-1">{error}</p>
               <p className="text-xs text-neutral-500 mt-2">
-                Ensure backend service is running on <code className="font-mono text-neutral-400">{API_BASE_URL}</code>
+                Make sure the server is awake at <code className="font-mono text-neutral-400">{API_BASE_URL}</code>
               </p>
             </div>
           </div>
@@ -57,7 +57,7 @@ export function SystemStatus() {
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-sm text-emerald-400">
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-              <span className="font-medium">System Operational</span>
+              <span className="font-medium">Alive and kicking</span>
               <span className="text-xs text-neutral-500">
                 (Checked at {new Date(data.timestamp).toLocaleTimeString()})
               </span>

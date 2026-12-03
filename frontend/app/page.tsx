@@ -206,10 +206,10 @@ export default function Home() {
             ) : (
               <div className="flex items-center gap-2.5">
                 <span className="font-display font-bold text-sm text-[#F4F4F6]">
-                  Analytical Workbench
+                  Workbench
                 </span>
                 <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                  Deterministic Engine
+                  Math, not vibes
                 </span>
               </div>
             )}
@@ -344,18 +344,18 @@ export default function Home() {
                   <div className="space-y-4 max-w-2xl">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full cred-well text-[11px] font-mono text-[#A1A1AA]">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse motion-reduce:animate-none" />
-                      <ShinyText text="AnalytIQ Deterministic Engine Ready" speed={4} />
+                      <ShinyText text="DuckDB & SciPy warmed up" speed={4} />
                     </div>
 
                     <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#F4F4F6] leading-[1.12]">
-                      Hardware-grade precision for{" "}
+                      Ask tough questions.{" "}
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-200 to-neutral-400">
-                        evidence-backed data science.
+                        Demand receipts.
                       </span>
                     </h1>
 
                     <p className="text-sm text-[#A1A1AA] leading-relaxed max-w-xl">
-                      Inspect distributions, run exact DuckDB aggregations, isolate ML anomalies, and compile audited investigation DAGs—every number traced to sample size and latency.
+                      Slice tables with DuckDB, catch weird rows with ML, and run AI checks that cite every number.
                     </p>
 
                     <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -376,7 +376,7 @@ export default function Home() {
                         className="flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg cred-well text-[#D4D4D8] hover:text-white hover:border-white/15 transition-all tactile-btn"
                       >
                         <Search className="w-3.5 h-3.5" />
-                        <span>Search Vault (⌘K)</span>
+                        <span>Quick Jump (⌘K)</span>
                       </button>
                     </div>
                   </div>
@@ -394,10 +394,10 @@ export default function Home() {
                       <UploadCloud className="w-5 h-5 text-sky-400" />
                     </div>
                     <div className="text-xs font-semibold text-[#F4F4F6]">
-                      {heroDragging ? "Release to profile dataset" : "Drop CSV or XLSX here"}
+                      {heroDragging ? "Let go, we've got it" : "Drop CSV or XLSX here"}
                     </div>
                     <div className="text-[11px] font-mono text-[#71717A]">
-                      Instant schema · Null profiling · Up to 50 MB
+                      Instant profile · Max 50 MB
                     </div>
                   </button>
                 </div>
@@ -416,10 +416,10 @@ export default function Home() {
                       </span>
                     </div>
                     <div className="font-display text-sm font-bold text-[#F4F4F6]">
-                      Deterministic Analytics
+                      Fast SQL, Zero Drama
                     </div>
                     <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                      Parameterized aggregations, null-safe filters, window rankings, and SciPy correlations with exact matching vs. returned row provenance.
+                      Group, rank, filter, and correlate at speed. Every metric keeps exact row counts.
                     </p>
                   </div>
                 </SpotlightCard>
@@ -435,10 +435,10 @@ export default function Home() {
                       </span>
                     </div>
                     <div className="font-display text-sm font-bold text-[#F4F4F6]">
-                      Unsupervised ML Studio
+                      Spot the Weirdos
                     </div>
                     <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                      Isolation Forest and Robust Z-Score anomaly plots paired with K-Means/DBSCAN clustering and Silhouette validity scoring.
+                      Catch outliers with Isolation Forest or cluster rows with K-Means and DBSCAN.
                     </p>
                   </div>
                 </SpotlightCard>
@@ -454,10 +454,10 @@ export default function Home() {
                       </span>
                     </div>
                     <div className="font-display text-sm font-bold text-[#F4F4F6]">
-                      Autonomous Verification
+                      AI That Shows Work
                     </div>
                     <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                      Natural-language questions compile into audited multi-step DAGs anchored directly to verifiable numerical evidence records.
+                      Ask in plain English. We build a query plan and verify every single claim.
                     </p>
                   </div>
                 </SpotlightCard>
@@ -470,7 +470,7 @@ export default function Home() {
                     Dataset Vault ({datasets.length})
                   </h2>
                   <span className="text-[11px] font-mono text-[#71717A]">
-                    Select a dataset to launch the workbench
+                    Pick one to dive in
                   </span>
                 </div>
 
@@ -478,10 +478,10 @@ export default function Home() {
                   <div className="p-10 rounded-xl cred-card text-center space-y-3">
                     <Database className="w-8 h-8 mx-auto text-[#71717A]" />
                     <div className="font-display text-sm font-semibold text-[#F4F4F6]">
-                      No datasets in vault yet
+                      Your vault is empty
                     </div>
                     <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto">
-                      Upload a CSV or XLSX file to explore column distributions, compute statistics, or initiate an AI investigation.
+                      Toss in a CSV or Excel file. We&apos;ll map every column in seconds.
                     </p>
                   </div>
                 ) : (
